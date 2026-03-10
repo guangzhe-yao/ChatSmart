@@ -1,0 +1,11 @@
+# 超市陪购智能体 依赖
+# 安装顺序：先装PyTorch（CUDA版），再装这个文件
+
+zhipuai>=2.1.0
+openai-whisper
+edge-tts>=6.1.9
+pygame>=2.5.0
+opencv-python>=4.8.0
+Pillow>=10.0.0
+sounddevice>=0.4.6
+numpy>=1.24.0

@@ -1,0 +1,509 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<title>小智 · 超市陪购助手</title>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#080b14;--border:#1a2340;--accent:#4f9cf9;--accent2:#7c6af7;
+  --green:#4ade80;--text:#c8d6f0;--dim:#4a5570;
+  --uc:#60c8ff;--bc:#86efac;
+}
+html,body{height:100%;background:var(--bg);color:var(--text);
+  font-family:"Microsoft YaHei","PingFang SC",sans-serif;overflow:hidden;}
+
+/* 顶部 */
+#topbar{height:48px;background:rgba(13,17,32,.97);border-bottom:1px solid var(--border);
+  display:flex;align-items:center;padding:0 18px;gap:10px;}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--green);
+  box-shadow:0 0 6px var(--green);animation:pdot 2s ease-in-out infinite;}
+@keyframes pdot{0%,100%{opacity:1}50%{opacity:.3}}
+.logo{font-size:16px;font-weight:700;
+  background:linear-gradient(135deg,var(--accent),var(--accent2));
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;}
+#stxt{margin-left:auto;font-size:12px;color:var(--dim);transition:color .3s;}
+
+/* 三栏 */
+#main{display:grid;grid-template-columns:240px 1fr 260px;height:calc(100vh - 48px);}
+
+/* 左栏 */
+#pl{border-right:1px solid var(--border);display:flex;flex-direction:column;overflow:hidden;}
+.pt{font-size:10px;font-weight:700;color:var(--dim);letter-spacing:1.8px;
+  text-transform:uppercase;padding:10px 14px 6px;}
+#cw{position:relative;width:100%;aspect-ratio:4/3;background:#000;flex-shrink:0;}
+#cw img{width:100%;height:100%;object-fit:cover;display:block;}
+#co{position:absolute;inset:0;border:2px solid transparent;pointer-events:none;transition:border-color .4s;}
+body.listening #co{border-color:rgba(96,200,255,.6);}
+body.speaking  #co{border-color:rgba(134,239,172,.5);}
+#eb{position:absolute;bottom:8px;left:8px;background:rgba(8,11,20,.8);
+  border:1px solid var(--border);border-radius:20px;padding:3px 10px;
+  font-size:11px;color:var(--accent);display:none;}
+#sb{flex:1;padding:8px 12px;overflow-y:auto;}
+#st{font-size:11px;line-height:1.7;color:#6a98c0;}
+#bb{border-top:1px solid var(--border);padding:8px 12px;}
+#bt{font-size:10px;line-height:1.6;color:var(--dim);}
+
+/* 中栏 */
+#pc{display:flex;flex-direction:column;align-items:center;justify-content:center;
+  position:relative;overflow:hidden;
+  background:radial-gradient(ellipse at 50% 40%,#0d1838 0%,var(--bg) 70%);}
+#pc::before{content:"";position:absolute;width:500px;height:500px;border-radius:50%;
+  background:radial-gradient(circle,rgba(79,156,249,.07) 0%,transparent 70%);
+  animation:halo 4s ease-in-out infinite;pointer-events:none;}
+@keyframes halo{0%,100%{transform:scale(1);opacity:.6}50%{transform:scale(1.08);opacity:1}}
+body.speaking  #pc::before{background:radial-gradient(circle,rgba(134,239,172,.12) 0%,transparent 70%);animation:hs .55s ease-in-out infinite alternate;}
+body.listening #pc::before{background:radial-gradient(circle,rgba(96,200,255,.1) 0%,transparent 70%);}
+@keyframes hs{from{transform:scale(1)}to{transform:scale(1.14)}}
+
+/* VRM画布 */
+#vw{position:relative;width:100%;flex:1;display:flex;align-items:center;justify-content:center;}
+#vc{display:block;background:transparent;}
+
+/* 加载 */
+#vl{position:absolute;display:flex;flex-direction:column;align-items:center;gap:10px;}
+#vl .spin{width:36px;height:36px;border:3px solid var(--border);
+  border-top-color:var(--accent);border-radius:50%;animation:spin .8s linear infinite;}
+@keyframes spin{to{transform:rotate(360deg)}}
+#vl p{font-size:12px;color:var(--dim);}
+#lbw{width:160px;height:4px;background:var(--border);border-radius:4px;overflow:hidden;}
+#lb{height:100%;width:0%;background:var(--accent);border-radius:4px;transition:width .3s;}
+
+/* 名牌+声波 */
+#nt{font-size:12px;font-weight:700;color:var(--dim);letter-spacing:2.5px;margin-bottom:4px;flex-shrink:0;}
+#sw{display:flex;align-items:center;gap:3px;height:18px;margin-bottom:6px;opacity:0;transition:opacity .3s;flex-shrink:0;}
+body.speaking  #sw{opacity:1;}
+body.listening #sw{opacity:.55;}
+.wb{width:3px;border-radius:3px;background:var(--green);animation:wv .55s ease-in-out infinite alternate;}
+body.listening .wb{background:var(--accent);}
+.wb:nth-child(1){height:5px;animation-delay:0s}.wb:nth-child(2){height:13px;animation-delay:.1s}
+.wb:nth-child(3){height:18px;animation-delay:.05s}.wb:nth-child(4){height:13px;animation-delay:.15s}
+.wb:nth-child(5){height:5px;animation-delay:.08s}
+@keyframes wv{from{transform:scaleY(.35)}to{transform:scaleY(1)}}
+
+/* 气泡 */
+#spw{width:84%;max-width:430px;flex-shrink:0;margin-bottom:8px;}
+#spb{background:rgba(10,14,28,.93);border:1px solid var(--border);
+  border-radius:20px;padding:12px 18px;font-size:14px;line-height:1.65;
+  color:var(--text);text-align:center;opacity:0;
+  transition:opacity .35s,transform .35s;transform:translateY(6px);
+  backdrop-filter:blur(10px);box-shadow:0 6px 28px rgba(0,0,0,.45);min-height:48px;}
+#spb.show{opacity:1;transform:translateY(0);}
+#spb.bb{border-color:rgba(134,239,172,.35);color:var(--bc);}
+#spb.ub{border-color:rgba(96,200,255,.35);color:var(--uc);}
+#cur{display:inline-block;width:2px;height:14px;background:var(--bc);
+  vertical-align:middle;margin-left:2px;animation:cb .55s step-end infinite;}
+@keyframes cb{0%,100%{opacity:1}50%{opacity:0}}
+
+/* 右栏 */
+#pr{border-left:1px solid var(--border);display:flex;flex-direction:column;overflow:hidden;}
+#cl{flex:1;overflow-y:auto;padding:8px 10px;display:flex;flex-direction:column;gap:8px;}
+#cl::-webkit-scrollbar{width:3px}
+#cl::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px}
+.msg{display:flex;flex-direction:column;gap:2px;animation:mi .3s ease forwards;opacity:0;}
+@keyframes mi{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
+.mm{font-size:10px;color:var(--dim);padding:0 4px;}
+.mb{padding:8px 12px;border-radius:13px;font-size:12px;line-height:1.6;word-break:break-all;}
+.msg.u .mm{text-align:right;color:rgba(96,200,255,.5);}
+.msg.u .mb{background:rgba(96,200,255,.1);border:1px solid rgba(96,200,255,.2);
+  color:var(--uc);align-self:flex-end;border-bottom-right-radius:3px;}
+.msg.b .mb{background:rgba(134,239,172,.07);border:1px solid rgba(134,239,172,.15);
+  color:var(--bc);align-self:flex-start;border-bottom-left-radius:3px;}
+#bbar{border-top:1px solid var(--border);padding:8px 12px;
+  font-size:11px;color:var(--dim);display:flex;align-items:center;gap:6px;}
+#wi{width:6px;height:6px;border-radius:50%;background:#f87171;flex-shrink:0;transition:background .3s;}
+#wi.on{background:var(--green);box-shadow:0 0 4px var(--green);}
+#mc{margin-left:auto;font-size:10px;color:var(--dim);}
+</style>
+</head>
+<body class="idle">
+
+<div id="topbar">
+  <div class="dot"></div>
+  <div class="logo">🛒 小智 · 超市陪购助手</div>
+  <div id="stxt">模型加载中...</div>
+</div>
+
+<div id="main">
+  <div id="pl">
+    <div class="pt">实时视觉</div>
+    <div id="cw">
+      <img src="/video_feed" alt="摄像头">
+      <div id="co"></div>
+      <div id="eb"></div>
+    </div>
+    <div class="pt" style="padding-top:8px">当前场景</div>
+    <div id="sb"><div id="st">等待分析...</div></div>
+    <div id="bb">
+      <div class="pt" style="padding:0 0 5px">行为序列</div>
+      <div id="bt">暂无记录</div>
+    </div>
+  </div>
+
+  <div id="pc">
+    <div id="vw">
+      <canvas id="vc"></canvas>
+      <div id="vl">
+        <div class="spin"></div>
+        <div id="lbw"><div id="lb"></div></div>
+        <p id="lp">正在加载模型...</p>
+      </div>
+    </div>
+    <div id="nt">XIAO ZHI</div>
+    <div id="sw">
+      <div class="wb"></div><div class="wb"></div><div class="wb"></div>
+      <div class="wb"></div><div class="wb"></div>
+    </div>
+    <div id="spw">
+      <div id="spb"><span id="spt"></span><span id="cur"></span></div>
+    </div>
+  </div>
+
+  <div id="pr">
+    <div class="pt">对话记录</div>
+    <div id="cl"></div>
+    <div id="bbar">
+      <div id="wi"></div>
+      <span id="wl">连接中...</span>
+      <span id="mc">0 条消息</span>
+    </div>
+  </div>
+</div>
+
+
+
+<script type="module">
+import * as THREE from 'https://esm.sh/three@0.163.0'
+import { GLTFLoader } from 'https://esm.sh/three@0.163.0/examples/jsm/loaders/GLTFLoader.js'
+import { VRMLoaderPlugin, VRMUtils } from 'https://esm.sh/@pixiv/three-vrm@2.1.0?deps=three@0.163.0'
+
+// ── 元素 ──────────────────────────────────────────────
+const $  = id => document.getElementById(id)
+const body = document.body
+const stxt = $('stxt'), spb = $('spb'), spt = $('spt'), cur = $('cur')
+const cl = $('cl'), st = $('st'), bt = $('bt'), eb = $('eb')
+const wi = $('wi'), wl = $('wl'), mc = $('mc')
+const vl = $('vl'), lb = $('lb'), lp = $('lp')
+const canvas = $('vc'), vw = $('vw')
+
+// ── Three.js ──────────────────────────────────────────
+const renderer = new THREE.WebGLRenderer({canvas, alpha:true, antialias:true})
+renderer.setPixelRatio(window.devicePixelRatio)
+renderer.outputColorSpace = THREE.SRGBColorSpace
+
+const scene  = new THREE.Scene()
+const camera = new THREE.PerspectiveCamera(28, 1, 0.1, 20)
+camera.position.set(0, 1.35, 3.5)
+camera.lookAt(0, 1.2, 0)
+
+scene.add(new THREE.AmbientLight(0xffffff, 0.9))
+const dl = new THREE.DirectionalLight(0xffffff, 1.0)
+dl.position.set(1, 2, 2); scene.add(dl)
+const rl = new THREE.DirectionalLight(0x88aaff, 0.4)
+rl.position.set(-2, 1, -1); scene.add(rl)
+
+function resize() {
+  const w = vw.clientWidth, h = vw.clientHeight
+  renderer.setSize(w, h)
+  camera.aspect = w / h
+  camera.updateProjectionMatrix()
+}
+resize()
+window.addEventListener('resize', resize)
+
+// ── VRM ───────────────────────────────────────────────
+let vrm = null
+const loader = new GLTFLoader()
+loader.register(p => new VRMLoaderPlugin(p))
+
+loader.load('/static/1981328838264058551.vrm',
+  gltf => {
+    vrm = gltf.userData.vrm
+    if (typeof VRMUtils.rotateVRM0 === 'function') VRMUtils.rotateVRM0(vrm)
+    scene.add(vrm.scene)
+    vl.style.display = 'none'
+    stxt.textContent = '👁  观察中，随时可以说话'
+
+    // 加载完成后设置静息姿态
+    setTimeout(applyRestPose, 100)
+
+    const names = vrm.expressionManager
+      ? Object.keys(vrm.expressionManager._expressionMap || {}) : []
+    console.log('[VRM] 加载成功，表情:', names)
+  },
+  prog => {
+    const p = Math.round(prog.loaded / prog.total * 100)
+    lb.style.width = p + '%'
+    lp.textContent = `加载中 ${p}%`
+  },
+  err => { lp.textContent = '加载失败: ' + err.message; console.error('[VRM]', err) }
+)
+
+// ── 骨骼工具 ──────────────────────────────────────────
+function getBone(name) {
+  if (!vrm?.humanoid) return null
+  // 优先normalized（VRM1），fallback raw（VRM0）
+  return vrm.humanoid.getNormalizedBoneNode(name)
+      || vrm.humanoid.getRawBoneNode?.(name)
+      || null
+}
+
+function setExpr(name, val) {
+  if (!vrm?.expressionManager) return
+  try { vrm.expressionManager.setValue(name, Math.max(0, Math.min(1, val))) } catch {}
+}
+
+// 静息姿态：手臂自然下垂
+function applyRestPose() {
+  if (!vrm) return
+  const LA = getBone('leftUpperArm'),  RA = getBone('rightUpperArm')
+  const LE = getBone('leftLowerArm'),  RE = getBone('rightLowerArm')
+  const LH = getBone('leftHand'),      RH = getBone('rightHand')
+  const neck = getBone('neck'),        head = getBone('head')
+  const spine = getBone('spine'),      chest = getBone('chest')
+
+  if (LA)  { LA.rotation.z =  1.1;  LA.rotation.x =  0.05 }
+  if (RA)  { RA.rotation.z = -1.1;  RA.rotation.x =  0.05 }
+  if (LE)  { LE.rotation.z =  0.2;  LE.rotation.x = -0.1  }
+  if (RE)  { RE.rotation.z = -0.2;  RE.rotation.x = -0.1  }
+  if (LH)  { LH.rotation.z =  0.1 }
+  if (RH)  { RH.rotation.z = -0.1 }
+  if (neck)  neck.rotation.x = 0.02
+  if (head)  head.rotation.x = 0.03
+  if (spine) spine.rotation.x = 0.03
+  if (chest) chest.rotation.x = 0.02
+
+  setExpr('relaxed', 0.25)
+  setExpr('happy', 0.1)
+  console.log('[VRM] 静息姿态已设置')
+}
+
+// ── 动画状态 ──────────────────────────────────────────
+let agentState = 'idle'
+let headTX = 0, headTY = 0   // 头部目标角度
+let headCX = 0, headCY = 0   // 头部当前角度（平滑）
+let faceTO = null
+
+// 嘴型帧序列（使用模型实际支持的 aa/oh/ih）
+const MSEQ = [
+  {aa:0.0, oh:0.0, ih:0.0},
+  {aa:0.5, oh:0.1, ih:0.0},
+  {aa:0.9, oh:0.0, ih:0.0},
+  {aa:0.7, oh:0.3, ih:0.0},
+  {aa:0.2, oh:0.7, ih:0.0},
+  {aa:0.0, oh:0.4, ih:0.3},
+  {aa:0.4, oh:0.0, ih:0.5},
+  {aa:0.8, oh:0.1, ih:0.0},
+  {aa:0.3, oh:0.5, ih:0.1},
+  {aa:0.0, oh:0.1, ih:0.0},
+]
+let mIdx = 0, mTick = 0
+
+// 眨眼
+let blinkTick = 0
+let blinkAnim = null
+function triggerBlink() {
+  let t = 0
+  if (blinkAnim) clearInterval(blinkAnim)
+  blinkAnim = setInterval(() => {
+    t += 0.055
+    const v = t < 0.1 ? t/0.1 : Math.max(0, 1-(t-0.1)/0.1)
+    setExpr('blink', v)
+    if (t >= 0.2) { clearInterval(blinkAnim); setExpr('blink', 0) }
+  }, 16)
+}
+
+// ── 渲染循环 ──────────────────────────────────────────
+const clock = new THREE.Clock()
+
+;(function animate() {
+  requestAnimationFrame(animate)
+  const dt = clock.getDelta()
+  const el = clock.getElapsedTime()
+
+  if (!vrm) { renderer.render(scene, camera); return }
+
+  // 嘴型
+  if (agentState === 'speaking') {
+    mTick += dt
+    if (mTick > 0.1) {
+      mTick = 0
+      const f = MSEQ[mIdx % MSEQ.length]; mIdx++
+      setExpr('aa', f.aa); setExpr('oh', f.oh); setExpr('ih', f.ih)
+    }
+  } else {
+    setExpr('aa', 0); setExpr('oh', 0); setExpr('ih', 0)
+    mIdx = 0; mTick = 0
+  }
+
+  // 眨眼
+  blinkTick += dt
+  if (blinkTick > 4 + Math.random() * 3) { blinkTick = 0; triggerBlink() }
+
+  // 头部跟踪平滑
+  headCX += (headTX - headCX) * Math.min(dt * 4, 1)
+  headCY += (headTY - headCY) * Math.min(dt * 4, 1)
+
+  const head  = getBone('head')
+  const neck  = getBone('neck')
+  const spine = getBone('spine')
+  const LA    = getBone('leftUpperArm')
+  const RA    = getBone('rightUpperArm')
+
+  // 头部：基础 + 跟踪 + idle晃动
+  if (head) {
+    head.rotation.x = 0.03 + headCY + Math.sin(el * 0.35) * 0.015
+    head.rotation.y = headCX + Math.sin(el * 0.28) * 0.02
+    if (agentState === 'speaking') head.rotation.x += Math.sin(el * 6.5) * 0.012
+    if (agentState === 'listening') head.rotation.x += 0.05
+  }
+  if (neck) {
+    neck.rotation.x = 0.02 + headCY * 0.4
+    neck.rotation.y = headCX * 0.4
+  }
+
+  // 呼吸
+  if (spine) {
+    spine.rotation.x = 0.03 + Math.sin(el * 0.45) * 0.012
+    spine.rotation.z = Math.sin(el * 0.33) * 0.007
+  }
+
+  // 手臂随呼吸微动
+  if (LA) LA.rotation.z = 1.1 + Math.sin(el * 0.42) * 0.025
+  if (RA) RA.rotation.z = -1.1 - Math.sin(el * 0.42) * 0.025
+
+  // 说话时手臂有节奏小幅摆动
+  if (agentState === 'speaking') {
+    if (LA) LA.rotation.z = 1.1 + Math.sin(el * 3.2) * 0.07
+    if (RA) RA.rotation.z = -1.1 - Math.sin(el * 2.8) * 0.07
+  }
+
+  vrm.update(dt)
+  renderer.render(scene, camera)
+})()
+
+// ── 状态切换 ──────────────────────────────────────────
+function setState(s) {
+  if (s === agentState) return
+  agentState = s
+  body.className = s
+  switch(s) {
+    case 'speaking':
+      stxt.textContent = '🔊  小智说话中...'
+      stxt.style.color = '#86efac'
+      setExpr('happy', 0.6); setExpr('relaxed', 0.1)
+      break
+    case 'listening':
+      stxt.textContent = '🎤  正在聆听...'
+      stxt.style.color = '#60c8ff'
+      setExpr('happy', 0); setExpr('relaxed', 0.4)
+      break
+    default:
+      stxt.textContent = '👁  观察中，随时可以说话'
+      stxt.style.color = '#4a5570'
+      setExpr('happy', 0.1); setExpr('relaxed', 0.25)
+      break
+  }
+}
+
+// ── 人脸跟踪 ──────────────────────────────────────────
+function onFace(nx, ny) {
+  headTX = (nx - 0.5) * -0.55
+  headTY = (ny - 0.5) * -0.35
+  clearTimeout(faceTO)
+  faceTO = setTimeout(() => { headTX = 0; headTY = 0; faceTO = null }, 2500)
+}
+// 没人脸时随机游走
+setInterval(() => {
+  if (!faceTO) { headTX = (Math.random()-.5)*.18; headTY = (Math.random()-.5)*.1 }
+}, 3200)
+
+// ── 气泡 ──────────────────────────────────────────────
+let bubTO = null
+function showBub(text, cls) {
+  clearTimeout(bubTO); cur.style.display = 'none'
+  spt.textContent = text; spb.className = 'show ' + cls
+  bubTO = setTimeout(() => { spb.className = '' }, 9000)
+}
+function typewriter(text) {
+  clearTimeout(bubTO); spt.textContent = ''
+  cur.style.display = 'inline-block'; spb.className = 'show bb'
+  let i = 0
+  const spd = Math.max(25, Math.min(70, 1400/text.length))
+  const t = setInterval(() => {
+    if (i < text.length) spt.textContent += text[i++]
+    else {
+      clearInterval(t); cur.style.display = 'none'
+      bubTO = setTimeout(() => { spb.className = '' }, 8000)
+    }
+  }, spd)
+}
+
+// ── 对话记录 ──────────────────────────────────────────
+let total = 0
+function addMsg(role, text) {
+  total++; mc.textContent = total + ' 条消息'
+  const now = new Date().toLocaleTimeString('zh',{hour:'2-digit',minute:'2-digit',second:'2-digit'})
+  const d = document.createElement('div')
+  d.className = 'msg ' + (role === 'user' ? 'u' : 'b')
+  d.innerHTML = `<div class="mm">${role==='user'?'你':'小智'}  ${now}</div>
+    <div class="mb">${text.replace(/&/g,'&amp;').replace(/</g,'&lt;')}</div>`
+  cl.appendChild(d); cl.scrollTop = cl.scrollHeight
+}
+
+// ── WebSocket ──────────────────────────────────────────
+function connect() {
+  const ws = new WebSocket(`ws://${location.host}/ws`)
+  ws.onopen  = () => { wi.className='on'; wl.textContent='已连接'; console.log('[WS] ✓') }
+  ws.onclose = () => { wi.className=''; wl.textContent='重连中...'; setTimeout(connect, 2000) }
+  ws.onerror = e => console.error('[WS]', e)
+  ws.onmessage = e => {
+    let m
+    try { m = JSON.parse(e.data) } catch(err) {
+      console.error('[WS] JSON解析失败:', e.data, err); return
+    }
+    console.log('[WS] 收到消息:', m.type, JSON.stringify(m).slice(0, 80))
+
+    try {
+      switch(m.type) {
+        case 'status':
+          setState(m.state)
+          if (m.state === 'idle') cur.style.display = 'none'
+          break
+        case 'chat':
+          console.log('[WS] chat 处理:', m.role, m.text)
+          addMsg(m.role, m.text)
+          if (m.role === 'assistant') typewriter(m.text)
+          else showBub('"' + m.text + '"', 'ub')
+          break
+        case 'scene':
+          st.textContent = m.desc
+          break
+        case 'behavior':
+          bt.textContent = m.summary
+          break
+        case 'face':
+          onFace(m.x, m.y)
+          break
+        case 'emotion':
+          eb.style.display = 'block'; eb.textContent = m.label
+          break
+        default:
+          console.log('[WS] 未知类型:', m.type)
+      }
+    } catch(err) {
+      console.error('[WS] 消息处理异常:', err, m)
+    }
+  }
+}
+connect()
+
+// 把函数挂到 window，方便控制台手动测试
+window.addMsg    = addMsg
+window.typewriter = typewriter
+window.setState  = setState
+window.testChat  = () => addMsg('assistant', '手动测试消息✓')
+console.log('[Init] 函数已挂载到window，可在控制台调用 testChat()')
+</script>
+</body>
+</html>
