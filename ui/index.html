@@ -122,17 +122,36 @@ body.listening .wb{background:var(--accent);}
   <div class="dot"></div>
   <div class="logo">🛒 小智 · 超市陪购助手</div>
   <div id="stxt">模型加载中...</div>
+  <div id="scene-indicator" style="
+    margin-left:16px;padding:3px 12px;border-radius:20px;font-size:11px;
+    background:rgba(79,156,249,.12);border:1px solid rgba(79,156,249,.25);
+    color:#4f9cf9;display:flex;align-items:center;gap:6px;">
+    <span id="scene-icon">🛒</span>
+    <span id="scene-name">购物</span>
+  </div>
 </div>
 
 <div id="main">
   <div id="pl">
     <div class="pt">实时视觉</div>
     <div id="cw">
-      <img src="/video_feed" alt="摄像头">
+      <img id="cam-img" src="/video_feed" alt="摄像头"
+           onerror="setTimeout(()=>{const i=document.getElementById('cam-img');i.src='/video_feed?t='+Date.now()},2000)">
       <div id="co"></div>
       <div id="eb"></div>
     </div>
-    <div class="pt" style="padding-top:8px">当前场景</div>
+    <!-- 场景类型指示器 -->
+    <div style="display:flex;align-items:center;gap:8px;padding:7px 14px 2px;flex-shrink:0;">
+      <span style="font-size:10px;font-weight:700;color:var(--dim);letter-spacing:1.5px;">SCENE</span>
+      <div id="scene-badge"
+           style="display:flex;align-items:center;gap:5px;padding:3px 10px;
+                  border-radius:20px;border:1px solid var(--border);
+                  background:rgba(79,156,249,.08);font-size:11px;color:var(--accent);">
+        <span id="scene-icon">🛒</span>
+        <span id="scene-name">购物</span>
+      </div>
+    </div>
+    <div class="pt" style="padding-top:6px">当前场景</div>
     <div id="sb"><div id="st">等待分析...</div></div>
     <div id="bb">
       <div class="pt" style="padding:0 0 5px">行为序列</div>
@@ -458,6 +477,8 @@ function connect() {
   ws.onclose = () => { wi.className=''; wl.textContent='重连中...'; setTimeout(connect, 2000) }
   ws.onerror = e => console.error('[WS]', e)
   ws.onmessage = e => {
+    // 原始日志，最先执行，确认消息是否到达
+    console.log('[WS RAW]', e.data.slice(0, 100))
     let m
     try { m = JSON.parse(e.data) } catch(err) {
       console.error('[WS] JSON解析失败:', e.data, err); return
@@ -479,6 +500,32 @@ function connect() {
         case 'scene':
           st.textContent = m.desc
           break
+        case 'scene_type': {
+          const icons = {
+            shopping:'🛒', reading:'📖', working:'💻',
+            exercising:'🏃', resting:'😌'
+          }
+          const nameEl = document.getElementById('scene-name')
+          const iconEl = document.getElementById('scene-icon')
+          const badge  = document.getElementById('scene-badge')
+          if (nameEl) nameEl.textContent = m.name
+          if (iconEl) iconEl.textContent = icons[m.scene_type] || '🔍'
+          // 颜色随场景变：购物蓝，阅读绿，工作橙，运动红，休息紫
+          const colors = {
+            shopping:'rgba(79,156,249,.12)', reading:'rgba(74,222,128,.1)',
+            working:'rgba(251,191,36,.1)',   exercising:'rgba(248,113,113,.1)',
+            resting:'rgba(167,139,250,.1)'
+          }
+          if (badge) badge.style.background = colors[m.scene_type] || 'rgba(79,156,249,.08)'
+          console.log('[Scene]', m.scene_type, m.name)
+          break
+        }
+        case 'scene_type': {
+          const icons = {shopping:'🛒',reading:'📖',working:'💻',exercising:'🏃',resting:'😴'}
+          document.getElementById('scene-icon').textContent = icons[m.scene_type] || '🔍'
+          document.getElementById('scene-name').textContent = m.name
+          break
+        }
         case 'behavior':
           bt.textContent = m.summary
           break
