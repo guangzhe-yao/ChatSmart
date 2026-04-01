@@ -1,0 +1,22 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(export PATH=$PATH:$ANDROID_HOME/platform-tools:$ANDROID_HOME/cmdline-tools/latest/bin)",
+      "Bash(/home/yaoguangzhe/flutter/bin/flutter run:*)",
+      "Bash(/home/yaoguangzhe/flutter/bin/flutter pub:*)",
+      "Bash(export ANDROID_HOME=$HOME/Android/Sdk export PATH=$PATH:$ANDROID_HOME/platform-tools cd /home/yaoguangzhe/Desktop/GitHub/chatsmart_app /home/yaoguangzhe/flutter/bin/flutter pub get)",
+      "Bash(/home/yaoguangzhe/flutter/bin/flutter analyze:*)",
+      "Bash(java -version)",
+      "Bash(sudo apt-get:*)",
+      "Read(//usr/lib/jvm/**)",
+      "Bash(grep 17 /usr/lib/jvm/java-17-openjdk-amd64/bin/java -version)",
+      "Bash(export JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64)",
+      "Bash(adb install:*)",
+      "Bash(adb shell:*)",
+      "Bash(export ANDROID_HOME=$HOME/Android/Sdk export JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64 export PATH=$PATH:$ANDROID_HOME/platform-tools:$ANDROID_HOME/cmdline-tools/latest/bin cd /home/yaoguangzhe/Desktop/GitHub/chatsmart_app /home/yaoguangzhe/flutter/bin/flutter build apk --debug)"
+    ],
+    "additionalDirectories": [
+      "/home/yaoguangzhe/.gradle/caches/transforms-3"
+    ]
+  }
+}

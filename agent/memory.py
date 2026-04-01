@@ -11,10 +11,18 @@ memory.py - 行为序列记录 + 情境记忆 + 意图推断
   让系统像记得你的朋友一样说话。
 """
 
+import threading
 from datetime import datetime, timedelta
-from collections import deque
+from collections import Counter, deque
 from zhipuai import ZhipuAI
 import config
+
+# 情绪标签的中文映射（单一来源，避免重复定义）
+_EMOTION_LABELS = {
+    "happy": "开心", "sad": "低落", "angry": "烦躁",
+    "neutral": "平静", "surprise": "惊讶",
+    "fear": "紧张", "disgust": "不满",
+}
 
 
 class BehaviorEvent:
@@ -32,6 +40,16 @@ class BehaviorEvent:
         return f"[{t}] {self.scene_desc}" + (f"（{self.intent}）" if self.intent else "")
 
 
+class EmotionEvent:
+    """单条情绪记录"""
+    def __init__(self, emotion: str):
+        self.time    = datetime.now()
+        self.emotion = emotion
+
+    def age_minutes(self) -> float:
+        return (datetime.now() - self.time).total_seconds() / 60
+
+
 class MemoryModule:
     def __init__(self, client: ZhipuAI):
         self.client = client
@@ -39,8 +57,12 @@ class MemoryModule:
         # 行为序列（有界队列）
         self._behaviors: deque = deque(maxlen=config.MEMORY_MAX_BEHAVIORS)
 
-        # 对话历史
+        # 情绪记录（最近10次，用于趋势分析）
+        self._emotions: deque = deque(maxlen=10)
+
+        # 对话历史（带线程锁，因读写来自不同线程）
         self._dialogue: list = []
+        self._dialogue_lock = threading.Lock()
 
     # -------------------- 行为记录 --------------------
 
@@ -81,7 +103,9 @@ class MemoryModule:
             resp = self.client.chat.completions.create(
                 model="glm-4-flash",
                 messages=[
-                    {"role": "system", "content": config.INTENT_PROMPT},
+                    {"role": "system", "content": config.INTENT_PROMPT.format(
+                        scene_context=config.SCENE_CONTEXT,
+                    )},
                     {"role": "user",   "content": f"行为序列：{behavior_text}"}
                 ],
                 max_tokens=40,
@@ -94,18 +118,85 @@ class MemoryModule:
             print(f"[Memory] 意图推断失败: {e}")
             return ""
 
+    # -------------------- 情绪记忆 --------------------
+
+    def record_emotion(self, emotion: str):
+        """记录一条情绪事件"""
+        self._emotions.append(EmotionEvent(emotion))
+
+    def get_emotion_trend(self) -> str:
+        """
+        分析最近情绪趋势，返回简短描述。
+        例如："持续开心" / "从低落转为平静" / ""（数据不足）
+        """
+        recent = [e for e in self._emotions if e.age_minutes() <= 5]
+        if len(recent) < 2:
+            return ""
+
+        emotions = [e.emotion for e in recent]
+        counts = Counter(emotions)
+        dominant = counts.most_common(1)[0][0]
+        ratio = counts[dominant] / len(emotions)
+
+        # 单一情绪主导
+        if ratio >= 0.7:
+            label = _EMOTION_LABELS.get(dominant, "")
+            if not label:
+                return ""
+            return f"状态{label}" if dominant == "neutral" else f"持续{label}"
+
+        # 情绪变化：比较前半和后半
+        mid = len(emotions) // 2
+        first_half = Counter(emotions[:mid]).most_common(1)[0][0]
+        second_half = Counter(emotions[mid:]).most_common(1)[0][0]
+
+        if first_half != second_half:
+            f = _EMOTION_LABELS.get(first_half, first_half)
+            s = _EMOTION_LABELS.get(second_half, second_half)
+            return f"从{f}转为{s}"
+
+        return ""
+
+    def get_recent_negative_count(self) -> int:
+        """返回最近5分钟内的负面情绪次数（sad/angry/fear/disgust）"""
+        negative = {"sad", "angry", "fear", "disgust"}
+        recent = [e for e in self._emotions if e.age_minutes() <= 5]
+        return sum(1 for e in recent if e.emotion in negative)
+
+    # -------------------- 用户交互风格分析（创新点：对话自适应）----
+
+    def get_user_style(self) -> dict:
+        """分析用户近期的交互风格，用于动态调整AI回复长度和语气。"""
+        with self._dialogue_lock:
+            user_msgs = [m["content"] for m in self._dialogue if m["role"] == "user"]
+        if not user_msgs:
+            return {"avg_length": 0, "talkativeness": "normal"}
+
+        recent = user_msgs[-5:]
+        avg_len = sum(len(m) for m in recent) / len(recent)
+
+        if avg_len > 30:
+            talkativeness = "talkative"
+        elif avg_len < 8:
+            talkativeness = "brief"
+        else:
+            talkativeness = "normal"
+
+        return {"avg_length": avg_len, "talkativeness": talkativeness}
+
     # -------------------- 对话历史 --------------------
 
     def add_dialogue(self, role: str, content: str):
-        self._dialogue.append({"role": role, "content": content})
-        # 超出上限时从头裁剪，保留偶数条保持role交替
-        if len(self._dialogue) > config.DIALOGUE_HISTORY_MAX:
-            self._dialogue = self._dialogue[-config.DIALOGUE_HISTORY_MAX:]
+        with self._dialogue_lock:
+            self._dialogue.append({"role": role, "content": content})
+            if len(self._dialogue) > config.DIALOGUE_HISTORY_MAX:
+                self._dialogue = self._dialogue[-config.DIALOGUE_HISTORY_MAX:]
 
     def get_dialogue_history(self) -> list[dict]:
-        return list(self._dialogue)
+        with self._dialogue_lock:
+            return list(self._dialogue)
 
     def get_recent_assistant_replies(self, n: int = 3) -> list[str]:
-        """取最近N条小智说的话，用于避免重复"""
-        replies = [m["content"] for m in self._dialogue if m["role"] == "assistant"]
-        return replies[-n:]
+        with self._dialogue_lock:
+            replies = [m["content"] for m in self._dialogue if m["role"] == "assistant"]
+            return replies[-n:]

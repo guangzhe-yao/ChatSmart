@@ -1,54 +1,25 @@
 # -*- coding: utf-8 -*-
 """
-vision.py - 摄像头采集 + VLM场景分析 + 场景变化检测 + 情绪检测 + 人脸朝向
+vision.py - 摄像头帧接收 + VLM场景分析 + 场景变化检测 + 场景分类
 
-创新点1：变化驱动的主动对话
-创新点扩展：情绪感知 + 场景自动分类
+移动版改造说明：
+- 删除 OpenCV VideoCapture 摄像头循环
+- 删除 DeepFace 情绪检测（手机朝外，检测无意义）
+- 删除 face_trigger / detect_face_position（手机朝外）
+- 新增 feed_frame(jpeg_bytes, facing) 接口，由 server.py 的 WebSocket 调用注入帧
+- 前摄(front) / 后摄(back) 使用不同的 VLM 描述 Prompt
 """
 
 import threading
-import time
-import cv2
 import base64
+import json
+import cv2
 import numpy as np
 from zhipuai import ZhipuAI
 import config
 
-# DeepFace 懒加载
-_deepface = None
-def _get_deepface():
-    global _deepface
-    if _deepface is None:
-        try:
-            from deepface import DeepFace
-            _deepface = DeepFace
-            print("[Vision] DeepFace 加载成功 ✓")
-        except ImportError:
-            print("[Vision] DeepFace 未安装，情绪检测不可用")
-            _deepface = False
-        except Exception as e:
-            print(f"[Vision] DeepFace 加载异常: {e}")
-            _deepface = False
-    return _deepface if _deepface else None
-
-
-def warmup_deepface():
-    """
-    程序启动时预热 DeepFace：触发权重下载，避免第一次检测时才下载。
-    在独立线程里跑，不阻塞启动。
-    """
-    import numpy as np
-    DeepFace = _get_deepface()
-    if DeepFace is None:
-        return
-    try:
-        print("[Vision] DeepFace 预热中（首次运行会下载权重，请稍等）...")
-        # 用一张纯黑图触发模型加载，enforce_detection=False 不要求检测到人脸
-        dummy = np.zeros((100, 100, 3), dtype=np.uint8)
-        DeepFace.analyze(dummy, actions=["emotion"], enforce_detection=False, silent=True)
-        print("[Vision] DeepFace 预热完成 ✓")
-    except Exception as e:
-        print(f"[Vision] DeepFace 预热失败（不影响运行）: {e}")
+# 合法情绪标签
+_VALID_EMOTIONS = {"happy", "sad", "angry", "neutral", "surprise", "fear", "disgust"}
 
 
 def _simple_similarity(a: str, b: str) -> float:
@@ -71,20 +42,40 @@ class VisionModule:
         self.last_scene_desc    = ""
         self.current_scene_desc = ""
 
-        # 情绪检测
-        self.current_emotion     = "neutral"   # 当前情绪
-        self.emotion_confidence  = 0.0
-        self._emotion_tick       = 0           # 控制检测频率
-        self._emotion_lock       = threading.Lock()
+        # 当前摄像头方向："back"（后摄，对着环境）或 "front"（前摄，对着用户）
+        self.current_facing = "back"
 
-        # 人脸朝向：is_facing_camera = True 表示用户正在看摄像头
-        self.is_facing_camera    = False
-        self._facing_tick        = 0
+        # 情绪识别结果（前摄时由VLM提取）
+        self.current_emotion = "neutral"
+        self.current_emotion_desc = ""  # 情绪的文字描述
 
-        # 防止DeepFace多线程堆积：同时只跑一个情绪检测
-        self._emotion_running    = False
+        # 注意力引导（后摄时由VLM判断）
+        self.current_attention_level = 0  # 0=普通 1=有趣 2=非常值得关注
+        self.current_attention_hint = ""  # 值得关注的具体内容
+
+        # 场景分类（多场景支持）
+        self.current_scene_type   = "indoor"   # 当前已确认的场景类型
+        self._pending_scene_type  = "indoor"   # 候选场景（待防抖确认）
+        self._scene_confirm_count = 0          # 候选场景连续命中次数
 
         self._running = False
+
+    # -------------------- 外部帧注入接口（移动版核心） --------------------
+
+    def feed_frame(self, jpeg_bytes: bytes, facing: str = "back"):
+        """
+        由 server.py 的 /ws/mobile WebSocket 调用。
+        将手机传来的 JPEG 帧解码后存入 current_frame。
+        facing: "back" 后摄（对着环境）| "front" 前摄（对着用户）
+        """
+        arr = np.frombuffer(jpeg_bytes, np.uint8)
+        frame = cv2.imdecode(arr, cv2.IMREAD_COLOR)
+        if frame is None:
+            print("[Vision] feed_frame: 解码失败，忽略本帧")
+            return
+        with self.frame_lock:
+            self.current_frame = frame
+            self.current_facing = facing
 
     # -------------------- 公开接口 --------------------
 
@@ -92,9 +83,31 @@ class VisionModule:
         with self.frame_lock:
             return self.current_frame.copy() if self.current_frame is not None else None
 
-    def analyze_scene(self, frame) -> str:
+    def analyze_scene(self, frame, facing: str = "back") -> str:
+        """
+        调用 ZhipuAI VLM 分析当前帧，返回场景描述文字。
+        前摄时额外提取用户情绪（JSON格式），后摄只返回场景描述。
+        """
         try:
             b64 = self._encode_frame(frame)
+
+            if facing == "front":
+                prompt_text = (
+                    "这是用户的自拍画面。请用JSON格式返回分析结果：\n"
+                    '{"scene":"周围环境描述(15字以内)",'
+                    '"emotion":"从happy/sad/angry/neutral/surprise/fear中选一个",'
+                    '"emotion_desc":"用户表情和状态(10字以内)"}\n'
+                    "只输出JSON，不要其他文字。"
+                )
+            else:
+                prompt_text = (
+                    "这是用户手机后摄拍到的画面。请用JSON格式返回：\n"
+                    '{"desc":"画面中最值得注意的内容(25字以内)",'
+                    '"attention":0到2的整数(0=普通日常,1=有趣值得一提,2=非常新奇或重要),'
+                    '"highlight":"最值得关注的具体事物(10字以内,普通场景留空)"}\n'
+                    "只输出JSON，不要其他文字。"
+                )
+
             resp = self.client.chat.completions.create(
                 model="glm-4v-flash",
                 messages=[{
@@ -106,22 +119,87 @@ class VisionModule:
                         },
                         {
                             "type": "text",
-                            "text": (
-                                f"这是{config.SCENE_CONTEXT}的摄像头画面，"
-                                "用一句话客观描述画面中最值得注意的内容，"
-                                "重点描述人物动作和手持物品（30字以内）"
-                            )
+                            "text": prompt_text
                         }
                     ]
                 }],
-                max_tokens=80
+                max_tokens=120
             )
-            desc = resp.choices[0].message.content.strip()
+            raw = resp.choices[0].message.content.strip()
+
+            if facing == "front":
+                desc = self._parse_front_result(raw)
+            else:
+                desc = self._parse_back_result(raw)
+                # 后摄时情绪重置为neutral
+                self.current_emotion = "neutral"
+                self.current_emotion_desc = ""
+
             self.current_scene_desc = desc
             return desc
         except Exception as e:
             print(f"[Vision] 场景分析失败: {e}")
             return ""
+
+    @staticmethod
+    def _parse_vlm_json(raw: str) -> dict | None:
+        """清理VLM返回的markdown代码块标记并解析JSON，失败返回None。"""
+        text = raw.strip()
+        if text.startswith("```"):
+            text = text.split("\n", 1)[-1]
+        if text.endswith("```"):
+            text = text.rsplit("```", 1)[0]
+        text = text.strip()
+        try:
+            return json.loads(text)
+        except (json.JSONDecodeError, ValueError):
+            return None
+
+    def _parse_front_result(self, raw: str) -> str:
+        """解析前摄VLM的JSON，提取emotion。失败时降级为纯文本。"""
+        data = self._parse_vlm_json(raw)
+        if data is None:
+            print(f"[Vision] 前摄JSON解析失败，降级为文本模式")
+            self.current_emotion = "neutral"
+            self.current_emotion_desc = ""
+            return raw
+
+        emotion = data.get("emotion", "neutral").lower().strip()
+        emotion_desc = data.get("emotion_desc", "")
+        scene = data.get("scene", "")
+
+        if emotion not in _VALID_EMOTIONS:
+            emotion = "neutral"
+
+        self.current_emotion = emotion
+        self.current_emotion_desc = emotion_desc
+        print(f"[Vision] 情绪识别: {emotion} ({emotion_desc})")
+
+        return f"{emotion_desc}，{scene}" if scene else emotion_desc
+
+    def _parse_back_result(self, raw: str) -> str:
+        """解析后摄VLM的JSON，提取注意力评分。失败时降级为纯文本。"""
+        data = self._parse_vlm_json(raw)
+        if data is None:
+            print(f"[Vision] 后摄JSON解析失败，降级为文本模式")
+            self.current_attention_level = 0
+            self.current_attention_hint = ""
+            return raw
+
+        desc = data.get("desc", "")
+        attention = data.get("attention", 0)
+        highlight = data.get("highlight", "")
+
+        if not isinstance(attention, int) or attention not in (0, 1, 2):
+            attention = 0
+
+        self.current_attention_level = attention
+        self.current_attention_hint = highlight if attention > 0 else ""
+
+        if attention > 0:
+            print(f"[Vision] 注意力引导: level={attention} highlight={highlight}")
+
+        return desc
 
     def has_scene_changed(self, new_desc: str) -> bool:
         if not self.last_scene_desc:
@@ -134,158 +212,51 @@ class VisionModule:
     def update_last_scene(self, desc: str):
         self.last_scene_desc = desc
 
-    def _run_emotion(self, frame):
-        """包装detect_emotion，确保_emotion_running标志一定被清除"""
-        try:
-            self.detect_emotion(frame)
-        finally:
-            self._emotion_running = False
-
-    def detect_emotion(self, frame) -> dict:
+    def classify_scene(self, desc: str) -> str:
         """
-        用 DeepFace 检测人脸情绪，每 EMOTION_INTERVAL 秒调用一次。
-        返回 {"emotion": str, "confidence": float}
+        用关键词匹配将VLM描述文本归类到 SCENE_KEYWORDS 中的某个场景。
+        无命中时保持当前场景类型不变。
         """
-        DeepFace = _get_deepface()
-        if DeepFace is None:
-            return {"emotion": "neutral", "confidence": 0.0}
+        scores = {scene: 0 for scene in config.SCENE_KEYWORDS}
+        for scene, keywords in config.SCENE_KEYWORDS.items():
+            scores[scene] = sum(1 for kw in keywords if kw in desc)
+        best = max(scores, key=scores.get)
+        if scores[best] == 0:
+            return self.current_scene_type   # 无命中，保持现状
+        return best
 
-        try:
-            result = DeepFace.analyze(
-                frame,
-                actions=["emotion"],
-                enforce_detection=False,
-                silent=True
-            )
-            if isinstance(result, list):
-                result = result[0]
-
-            emotions = result.get("emotion", {})
-            dominant = result.get("dominant_emotion", "neutral")
-            confidence = float(emotions.get(dominant, 0.0))
-
-            with self._emotion_lock:
-                self.current_emotion    = dominant
-                self.emotion_confidence = confidence
-
-            print(f"[Vision] 情绪: {dominant} ({confidence:.1f}%)")
-            return {"emotion": dominant, "confidence": confidence}
-
-        except Exception as e:
-            # 不再静默吞掉，打印完整错误帮助排查
-            print(f"[Vision] 情绪检测异常: {type(e).__name__}: {e}")
-            return {"emotion": "neutral", "confidence": 0.0}
-
-    def get_emotion(self) -> dict:
-        with self._emotion_lock:
-            return {
-                "emotion":    self.current_emotion,
-                "confidence": self.emotion_confidence
-            }
-
-    def detect_face_position(self, frame) -> dict | None:
+    def update_scene_type(self, desc: str):
         """
-        OpenCV Haar 检测人脸位置，返回归一化坐标 {x, y}
-        同时更新 is_facing_camera（人脸面积占比大且居中视为正对）
+        用防抖逻辑更新 current_scene_type：
+        候选场景连续命中 confirm_count 次才正式切换，避免误判。
         """
-        if not hasattr(self, '_face_cascade'):
-            self._face_cascade = cv2.CascadeClassifier(
-                cv2.data.haarcascades + 'haarcascade_frontalface_default.xml'
-            )
-        gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
-        h, w = gray.shape
-        faces = self._face_cascade.detectMultiScale(
-            gray, scaleFactor=1.1, minNeighbors=5, minSize=(60, 60)
-        )
-        if len(faces) == 0:
-            self.is_facing_camera = False
-            return None
+        candidate = self.classify_scene(desc)
+        confirm_needed = config.SCENE_STRATEGIES.get(
+            candidate, config.SCENE_STRATEGIES["indoor"]
+        )["confirm_count"]
 
-        x, y, fw, fh = max(faces, key=lambda f: f[2] * f[3])
-        cx = (x + fw / 2) / w
-        cy = (y + fh / 2) / h
-
-        # 判断是否正对摄像头：
-        # 条件1：人脸面积占画面 > 2%（不太远）
-        # 条件2：人脸中心 x 在 0.2~0.8 之间（大致居中，没有侧过头）
-        face_area_ratio = (fw * fh) / (w * h)
-        facing = face_area_ratio > 0.02 and 0.2 < cx < 0.8
-
-        # 防抖：连续2次都是facing才切换状态
-        if facing:
-            self._facing_tick = min(self._facing_tick + 1, 3)
+        if candidate == self._pending_scene_type:
+            self._scene_confirm_count += 1
         else:
-            self._facing_tick = max(self._facing_tick - 1, 0)
-        self.is_facing_camera = self._facing_tick >= 2
+            self._pending_scene_type  = candidate
+            self._scene_confirm_count = 1
 
-        return {"x": round(cx, 3), "y": round(cy, 3)}
+        if (self._scene_confirm_count >= confirm_needed
+                and candidate != self.current_scene_type):
+            print(f"[Vision] 场景切换: {self.current_scene_type} → {candidate} "
+                  f"({config.SCENE_STRATEGIES[candidate]['name']})")
+            self.current_scene_type   = candidate
+            self._scene_confirm_count = 0
 
-    # -------------------- 摄像头线程 --------------------
+    # -------------------- 启动 / 停止 --------------------
 
     def start(self):
+        """移动版无需启动摄像头线程，帧由外部通过 feed_frame() 注入"""
         self._running = True
-        threading.Thread(target=self._camera_loop, daemon=True, name="camera").start()
-        # 预热 DeepFace（异步，不阻塞摄像头启动）
-        threading.Thread(target=warmup_deepface, daemon=True, name="df_warmup").start()
+        print("[Vision] 视觉模块已启动（移动版，等待手机帧输入）✓")
 
     def stop(self):
         self._running = False
-
-    def _camera_loop(self):
-        try:
-            self._camera_loop_inner()
-        except Exception as e:
-            import traceback
-            print(f"[Vision] 摄像头线程崩溃: {e}")
-            traceback.print_exc()
-
-    def _camera_loop_inner(self):
-        cap = cv2.VideoCapture(config.CAMERA_INDEX)
-        cap.set(cv2.CAP_PROP_FRAME_WIDTH,  640)
-        cap.set(cv2.CAP_PROP_FRAME_HEIGHT, 480)
-
-        if not cap.isOpened():
-            print(f"[Vision] 错误：无法打开摄像头 {config.CAMERA_INDEX}")
-            return
-
-        print(f"[Vision] 摄像头 {config.CAMERA_INDEX} 已启动 ✓")
-        emotion_timer = 0
-
-        fail_count = 0
-        while self._running:
-            ret, frame = cap.read()
-            if ret:
-                fail_count = 0
-                with self.frame_lock:
-                    self.current_frame = frame.copy()
-
-                # 情绪检测：每 EMOTION_INTERVAL 秒跑一次，且上次跑完才起下一次
-                emotion_timer += 0.033
-                _ei = getattr(config, 'EMOTION_INTERVAL', 3)
-                if emotion_timer >= _ei and not self._emotion_running:
-                    emotion_timer = 0
-                    self._emotion_running = True
-                    threading.Thread(
-                        target=self._run_emotion,
-                        args=(frame.copy(),),
-                        daemon=True
-                    ).start()
-            else:
-                fail_count += 1
-                if fail_count % 30 == 1:
-                    print(f"[Vision] 摄像头读取失败 {fail_count} 次，尝试重连...")
-                if fail_count > 90:   # 连续3秒失败，重开摄像头
-                    print("[Vision] 摄像头重连中...")
-                    cap.release()
-                    time.sleep(1)
-                    cap = cv2.VideoCapture(config.CAMERA_INDEX)
-                    cap.set(cv2.CAP_PROP_FRAME_WIDTH, 640)
-                    cap.set(cv2.CAP_PROP_FRAME_HEIGHT, 480)
-                    fail_count = 0
-
-            time.sleep(0.033)  # ~30fps
-
-        cap.release()
 
     # -------------------- 工具 --------------------
 

@@ -13,7 +13,7 @@ import uvicorn
 from agent.core import AgentCore
 from server     import app, set_agent, start_push_loop
 
-HOST = "127.0.0.1"
+HOST = "0.0.0.0"   # 允许手机通过局域网连接
 PORT = 8765
 
 
@@ -30,16 +30,20 @@ def main():
     # 4. 启动事件推送循环（agent → WebSocket → 前端）
     start_push_loop(agent)
 
-    # 5. 延迟1.5秒后打开浏览器
-    def open_browser():
-        time.sleep(1.5)
-        webbrowser.open(f"http://{HOST}:{PORT}")
-        print(f"[Main] 浏览器已打开: http://{HOST}:{PORT}")
-
-    threading.Thread(target=open_browser, daemon=True).start()
+    # 5. 打印局域网IP，方便手机填写
+    import socket
+    try:
+        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        s.connect(("8.8.8.8", 80))
+        local_ip = s.getsockname()[0]
+        s.close()
+    except Exception:
+        local_ip = "未知"
+    print(f"[Main] 手机App填写IP：{local_ip}:{PORT}")
+    print(f"[Main] 手机WS地址：ws://{local_ip}:{PORT}/ws/mobile")
 
     # 6. 启动 FastAPI（阻塞主线程）
-    print(f"[Main] 服务器启动: http://{HOST}:{PORT}")
+    print(f"[Main] 服务器启动: http://0.0.0.0:{PORT}")
     uvicorn.run(app, host=HOST, port=PORT, log_level="warning")
 
 

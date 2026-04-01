@@ -1,7 +1,35 @@
 # -*- coding: utf-8 -*-
-"""server.py - FastAPI + WebSocket + MJPEG"""
+"""
+server.py - FastAPI + WebSocket
 
-import asyncio, threading, time, json, cv2
+两个WebSocket端点：
+  /ws        → 浏览器监控端（原有，PC端查看日志用）
+  /ws/mobile → 手机客户端专用端点（新增）
+
+/ws/mobile 协议：
+  手机 → 电脑：
+    {type:"frame",       data:"<base64_jpeg>", facing:"back"|"front"}
+    {type:"audio_start"}
+    {type:"audio_chunk", data:"<base64_pcm_int16>"}
+    {type:"audio_end"}
+    {type:"camera_switch", facing:"back"|"front"}
+    {type:"ping"}
+
+  电脑 → 手机：
+    {type:"tts_audio",  data:"<base64_mp3>", text:"..."}
+    {type:"chat",       role:"assistant"|"user"|"system", text:"..."}
+    {type:"status",     state:"idle"|"thinking"|"speaking"|"listening"}
+    {type:"scene",      desc:"...", scene_type:"..."}
+    {type:"pong"}
+    {type:"error",      msg:"..."}
+"""
+
+import asyncio
+import base64
+import threading
+import time
+import json
+import cv2
 from pathlib import Path
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 from fastapi.responses import HTMLResponse, StreamingResponse
@@ -10,34 +38,41 @@ from agent.core import AgentCore
 
 app = FastAPI()
 STATIC_DIR = Path(__file__).parent / "ui" / "static"
-app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
+if STATIC_DIR.exists():
+    app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
 
 _agent: AgentCore = None
 _event_loop = None
+
+# ── 消息队列：线程→协程通信 ──────────────────────────────
+_msg_queue: asyncio.Queue = None        # 浏览器端广播队列
+_mobile_msg_queue: asyncio.Queue = None # 手机端消息队列
+
+# 已连接的浏览器WS客户端集合
 _ws_clients: set = set()
 
-# ── 核心：用 asyncio.Queue 做线程→协程通信 ──────────────
-# 后台线程只往 queue 放数据，不直接调协程
-# 事件循环里的 _broadcaster 任务持续消费 queue 并发送
-_msg_queue: asyncio.Queue = None
 
 def set_agent(agent: AgentCore):
     global _agent
     _agent = agent
 
+
 @app.on_event("startup")
 async def _startup():
-    global _event_loop, _msg_queue
-    _event_loop = asyncio.get_running_loop()
-    _msg_queue   = asyncio.Queue()
-    # 启动广播任务，永远跑在事件循环里
+    global _event_loop, _msg_queue, _mobile_msg_queue
+    _event_loop       = asyncio.get_running_loop()
+    _msg_queue        = asyncio.Queue()
+    _mobile_msg_queue = asyncio.Queue()
     asyncio.create_task(_broadcaster())
-    print("[Server] 启动完成，broadcaster 已启动 ✓")
+    asyncio.create_task(_mobile_sender())
+    print("[Server] 启动完成 ✓ (broadcaster + mobile_sender 已启动)")
 
+
+# ── 浏览器广播任务 ──────────────────────────────────────
 async def _broadcaster():
-    """持续从队列取消息，广播给所有WS客户端"""
+    """持续从队列取消息，广播给所有浏览器WS客户端"""
     while True:
-        data = await _msg_queue.get()          # 阻塞等待，不占CPU
+        data = await _msg_queue.get()
         if not _ws_clients:
             continue
         msg  = json.dumps(data, ensure_ascii=False)
@@ -48,37 +83,68 @@ async def _broadcaster():
             except Exception:
                 dead.add(ws)
         _ws_clients.difference_update(dead)
-        if data.get("type") == "chat":
-            print(f"[Server] 已发送 chat -> {data.get('role')}: {data.get('text','')[:30]}")
+
+
+# ── 手机消息发送任务 ─────────────────────────────────────
+_mobile_ws: WebSocket = None
+
+async def _mobile_sender():
+    """持续从队列取消息，发给当前连接的手机客户端"""
+    while True:
+        data = await _mobile_msg_queue.get()
+        ws = _mobile_ws
+        if ws is None:
+            continue
+        try:
+            msg = json.dumps(data, ensure_ascii=False)
+            await ws.send_text(msg)
+        except Exception as e:
+            print(f"[Server] 发送到手机失败: {e}")
+
 
 def broadcast(data: dict):
-    """从任意线程安全地投递消息（线程安全）"""
+    """从任意线程安全地广播到浏览器端"""
     if _msg_queue is None or _event_loop is None:
         return
-    # call_soon_threadsafe 是线程安全的，把 put_nowait 调度到事件循环里执行
     _event_loop.call_soon_threadsafe(_msg_queue.put_nowait, data)
 
-# ── 路由 ──────────────────────────────────────────────
-@app.get("/", response_class=HTMLResponse)
+
+def send_to_mobile(data: dict):
+    """从任意线程安全地发消息到手机"""
+    if _mobile_msg_queue is None or _event_loop is None:
+        return
+    _event_loop.call_soon_threadsafe(_mobile_msg_queue.put_nowait, data)
+
+
+# ── 路由 ─────────────────────────────────────────────────
+
+@app.get("/")
 async def index():
-    return HTMLResponse((STATIC_DIR / "index.html").read_text(encoding="utf-8"))
+    html_path = STATIC_DIR / "index.html"
+    if html_path.exists():
+        return HTMLResponse(html_path.read_text(encoding="utf-8"))
+    return HTMLResponse("<h1>ChatSmart Backend Running</h1><p>Connect with the mobile app.</p>")
+
 
 @app.get("/video_feed")
 async def video_feed():
+    """MJPEG流，供PC端浏览器监控用（手机发来的帧）"""
     async def gen():
         while True:
             f = _agent.current_frame if _agent else None
-            if f is not None:
+            if f is not None and _ws_clients:
                 _, buf = cv2.imencode('.jpg', f, [cv2.IMWRITE_JPEG_QUALITY, 70])
                 yield b"--frame\r\nContent-Type: image/jpeg\r\n\r\n" + buf.tobytes() + b"\r\n"
-            await asyncio.sleep(0.05)
+            await asyncio.sleep(0.1)
     return StreamingResponse(gen(), media_type="multipart/x-mixed-replace; boundary=frame")
 
+
+# ── 浏览器 WebSocket（原有，监控用）────────────────────────
 @app.websocket("/ws")
 async def ws_ep(ws: WebSocket):
     await ws.accept()
     _ws_clients.add(ws)
-    print(f"[Server] 前端连接，共 {len(_ws_clients)} 个")
+    print(f"[Server] 浏览器连接，共 {len(_ws_clients)} 个")
     try:
         while True:
             await ws.receive_text()
@@ -86,45 +152,129 @@ async def ws_ep(ws: WebSocket):
         pass
     finally:
         _ws_clients.discard(ws)
-        print(f"[Server] 前端断开，共 {len(_ws_clients)} 个")
 
-# ── 推送循环（后台线程，只调 broadcast） ─────────────────
+
+# ── 手机专用 WebSocket（新增核心端点）──────────────────────
+@app.websocket("/ws/mobile")
+async def mobile_ws_ep(ws: WebSocket):
+    global _mobile_ws
+    await ws.accept()
+    _mobile_ws = ws
+    print("[Server] 手机客户端已连接 ✓")
+
+    # 注册TTS回调：TTS生成后通过此回调把mp3 bytes发回手机
+    def tts_callback(mp3_bytes: bytes, text: str):
+        data = {
+            "type": "tts_audio",
+            "data": base64.b64encode(mp3_bytes).decode("ascii"),
+            "text": text,
+        }
+        send_to_mobile(data)
+        # 同步广播给浏览器端（显示文字）
+        broadcast({"type": "chat", "role": "assistant", "text": text})
+
+    if _agent:
+        _agent.audio.set_tts_callback(tts_callback)
+        send_to_mobile({"type": "status", "state": "idle"})
+
+    try:
+        while True:
+            raw = await ws.receive_text()
+            await _handle_mobile_message(raw)
+
+    except WebSocketDisconnect:
+        pass
+    except Exception as e:
+        print(f"[Server] 手机WS异常: {e}")
+    finally:
+        _mobile_ws = None
+        if _agent:
+            _agent.audio.set_tts_callback(None)
+        print("[Server] 手机客户端已断开")
+
+
+async def _handle_mobile_message(raw: str):
+    """处理手机发来的各类消息"""
+    try:
+        msg = json.loads(raw)
+    except json.JSONDecodeError:
+        print(f"[Server] 收到非法JSON: {raw[:50]}")
+        return
+
+    t = msg.get("type", "")
+
+    if t == "frame":
+        # 手机发来摄像头帧
+        data   = msg.get("data", "")
+        facing = msg.get("facing", "back")
+        if data and _agent:
+            jpeg_bytes = base64.b64decode(data)
+            _agent.vision.feed_frame(jpeg_bytes, facing)
+            # 同步场景描述到浏览器
+            broadcast({"type": "scene",
+                       "desc": _agent.vision.current_scene_desc,
+                       "scene_type": _agent.vision.current_scene_type})
+
+    elif t == "audio_start":
+        if _agent:
+            _agent.audio.feed_audio_start()
+        send_to_mobile({"type": "status", "state": "listening"})
+        broadcast({"type": "status", "state": "listening"})
+
+    elif t == "audio_chunk":
+        data = msg.get("data", "")
+        if data and _agent:
+            pcm_bytes = base64.b64decode(data)
+            _agent.audio.feed_audio_chunk(pcm_bytes)
+
+    elif t == "audio_end":
+        if _agent:
+            _agent.audio.feed_audio_end()
+        send_to_mobile({"type": "status", "state": "thinking"})
+        broadcast({"type": "status", "state": "thinking"})
+
+    elif t == "camera_switch":
+        facing = msg.get("facing", "back")
+        print(f"[Server] 摄像头切换 → {facing}")
+        # facing 会在下一帧的 feed_frame 里更新，这里只打印日志
+
+    elif t == "ping":
+        send_to_mobile({"type": "pong"})
+
+    else:
+        print(f"[Server] 未知消息类型: {t}")
+
+
+# ── 推送循环（后台线程，把 agent 事件推给浏览器和手机）────────
 def start_push_loop(agent: AgentCore):
     def _loop():
         last_state = last_scene = last_behavior = ""
-        tick = 0
         while True:
-            # 状态
+            # 状态变化
             s = "speaking" if agent.is_speaking else "listening" if agent.is_listening else "idle"
             if s != last_state:
                 broadcast({"type": "status", "state": s})
+                send_to_mobile({"type": "status", "state": s})
                 last_state = s
 
-            # 场景
+            # 场景描述变化
             sc = agent.current_scene
             if sc and sc != last_scene:
-                broadcast({"type": "scene", "desc": sc})
+                broadcast({"type": "scene", "desc": sc,
+                           "scene_type": agent.vision.current_scene_type})
                 last_scene = sc
 
-            # 行为序列
+            # 行为序列变化
             bh = agent.memory.format_behavior_summary()
             if bh != last_behavior:
                 broadcast({"type": "behavior", "summary": bh})
                 last_behavior = bh
 
-            # 对话消息
+            # 对话消息（从 agent.chat_queue 取出，推给手机和浏览器）
             while not agent.chat_queue.empty():
                 role, text = agent.chat_queue.get()
+                send_to_mobile({"type": "chat", "role": role, "text": text})
                 broadcast({"type": "chat", "role": role, "text": text})
-
-            # 人脸位置
-            tick += 1
-            if tick % 2 == 0:
-                frame = agent.current_frame
-                if frame is not None:
-                    pos = agent.vision.detect_face_position(frame)
-                    if pos:
-                        broadcast({"type": "face", "x": pos["x"], "y": pos["y"]})
 
             time.sleep(0.1)
 

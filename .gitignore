@@ -1,0 +1,7 @@
+# 忽略 Conda 本地配置文件
+.conda
+
+# Python 编译缓存
+__pycache__/
+*.pyc
+*.pyo
