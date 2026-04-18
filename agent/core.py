@@ -77,99 +77,111 @@ class AgentCore:
         print("[Core] 场景分析循环已启动（多模态融合版）✓")
 
         while self.running:
-            if self.audio.is_speaking or self.audio.is_listening:
-                time.sleep(2)
-                continue
-
-            frame = self.vision.get_frame()
-            if frame is None:
-                time.sleep(2)
-                continue
-
-            facing = self.vision.current_facing
-
-            # Step1: VLM场景分析
-            scene_desc = self.vision.analyze_scene(frame, facing)
-            if not scene_desc:
+            try:
+                self._scene_loop_once()
+            except Exception as e:
+                import traceback
+                print(f"[Core] 场景循环异常（已捕获，继续运行）: {e}")
+                traceback.print_exc()
                 time.sleep(config.SCENE_INTERVAL)
-                continue
 
-            # Step2: 场景分类 + 防抖
-            if facing == "back":
-                self.vision.update_scene_type(scene_desc)
-                scene_type = self.vision.current_scene_type
-                strategy = config.SCENE_STRATEGIES.get(
-                    scene_type, config.SCENE_STRATEGIES["indoor"])
-            else:
-                strategy = config.SCENE_STRATEGIES["indoor"]
-                scene_type = "indoor"
+    def _scene_loop_once(self):
+        """单次循环迭代（异常由外层捕获）"""
+        if self.audio.is_speaking or self.audio.is_listening:
+            time.sleep(2)
+            return
 
-            # Step3: 变化检测 + 行为记录
-            scene_changed = self.vision.has_scene_changed(scene_desc)
-            self.vision.update_last_scene(scene_desc)
-            self.memory.record_behavior(scene_desc)
+        frame = self.vision.get_frame()
+        if frame is None:
+            time.sleep(2)
+            return
 
-            # Step4: 意图推断
-            intent = ""
-            if scene_changed:
-                intent = self.memory.infer_intent()
-                if self.memory._behaviors:
-                    self.memory._behaviors[-1].intent = intent
+        facing = self.vision.current_facing
 
-            # Step5: 情绪记录（前摄时）
-            emotion = self.vision.current_emotion
-            if facing == "front":
-                self.memory.record_emotion(emotion)
-
-            # Step6: 多模态融合 → 组装 MultiModalContext
-            ctx = self._build_base_context(
-                scene_desc=scene_desc,
-                scene_type=scene_type,
-                behavior_summary=self.memory.format_behavior_summary(),
-                intent=intent,
-                attention_level=self.vision.current_attention_level,
-                attention_hint=self.vision.current_attention_hint,
-                style=strategy["style"],
-                scene_changed=scene_changed,
-            )
-
-            print(f"[Core] 融合上下文: 摄={facing} 场景={scene_desc[:20]} "
-                  f"情绪={emotion} 类型={strategy['name']}")
-
-            # Step7: 决策是否主动发言
-            #   四重触发：场景变化 / 时间间隔 / 情绪驱动关怀 / 注意力引导
-            emotion_care = self._should_emotion_care(facing)
-            attention_trigger = (facing == "back"
-                                and self.vision.current_attention_level >= 2)
-            should_speak = (
-                self.dialogue.should_speak_proactively(strategy, scene_changed)
-                or emotion_care
-                or attention_trigger
-            )
-
-            if not should_speak:
-                time.sleep(config.SCENE_INTERVAL)
-                continue
-
-            # Step8: 生成主动发言
-            response = self.dialogue.generate_proactive_fused(ctx, emotion_care)
-            if not response:
-                time.sleep(config.SCENE_INTERVAL)
-                continue
-
-            print(f"[Core] 小智主动({facing}{'·关怀' if emotion_care else ''}): {response}")
-
-            self.chat_queue.put(("assistant", response))
-            self.audio.speak(response)
-            self.memory.add_dialogue("assistant", response)
-
+        # Step1: VLM场景分析
+        scene_desc = self.vision.analyze_scene(frame, facing)
+        if not scene_desc:
             time.sleep(config.SCENE_INTERVAL)
+            return
+
+        # Step2: 场景分类 + 防抖
+        if facing == "back":
+            self.vision.update_scene_type(scene_desc)
+            scene_type = self.vision.current_scene_type
+            strategy = config.SCENE_STRATEGIES.get(
+                scene_type, config.SCENE_STRATEGIES["indoor"])
+        else:
+            strategy = config.SCENE_STRATEGIES["indoor"]
+            scene_type = "indoor"
+
+        # Step3: 变化检测 + 行为记录
+        scene_changed = self.vision.has_scene_changed(scene_desc)
+        self.vision.update_last_scene(scene_desc)
+        self.memory.record_behavior(scene_desc)
+
+        # Step4: 意图推断
+        intent = ""
+        if scene_changed:
+            intent = self.memory.infer_intent()
+            if self.memory._behaviors:
+                self.memory._behaviors[-1].intent = intent
+
+        # Step5: 情绪记录（前摄时）
+        emotion = self.vision.current_emotion
+        if facing == "front":
+            self.memory.record_emotion(emotion)
+
+        # Step6: 多模态融合 → 组装 MultiModalContext
+        ctx = self._build_base_context(
+            scene_desc=scene_desc,
+            scene_type=scene_type,
+            behavior_summary=self.memory.format_behavior_summary(),
+            intent=intent,
+            attention_level=self.vision.current_attention_level,
+            attention_hint=self.vision.current_attention_hint,
+            style=strategy["style"],
+            scene_changed=scene_changed,
+        )
+
+        print(f"[Core] 融合上下文: 摄={facing} 场景={scene_desc[:20]} "
+              f"情绪={emotion} 类型={strategy['name']}")
+
+        # Step7: 决策是否主动发言
+        #   四重触发：场景变化 / 时间间隔 / 情绪驱动关怀 / 注意力引导
+        emotion_care = self._should_emotion_care(facing)
+        attention_trigger = (facing == "back"
+                            and self.vision.current_attention_level >= 2)
+        should_speak = (
+            self.dialogue.should_speak_proactively(strategy, scene_changed)
+            or emotion_care
+            or attention_trigger
+        )
+
+        if not should_speak:
+            time.sleep(config.SCENE_INTERVAL)
+            return
+
+        # Step8: 生成主动发言
+        response = self.dialogue.generate_proactive_fused(ctx, emotion_care)
+        if not response:
+            time.sleep(config.SCENE_INTERVAL)
+            return
+
+        print(f"[Core] 小智主动({facing}{'·关怀' if emotion_care else ''}): {response}")
+
+        # 注意：不再往 chat_queue 放 assistant，文字通过 tts_callback 直接随 tts_audio 一起发给手机，
+        # 避免手机端同一句话收两次（tts_audio + chat）导致气泡重复
+        self.audio.speak(response)
+        self.memory.add_dialogue("assistant", response)
+
+        time.sleep(config.SCENE_INTERVAL)
 
     # -------------------- 用户语音回调 --------------------
 
     def _on_user_speech(self, user_text: str):
         """AudioModule识别到用户说话后调用此回调（多模态融合版）"""
         self.chat_queue.put(("user", user_text))
+        self.memory.add_dialogue("user", user_text)
 
         # 组装被动回应的多模态上下文
         ctx = self._build_base_context(
@@ -178,31 +190,35 @@ class AgentCore:
             speech_energy=self.audio.last_speech_energy,
         )
 
-        # 生成回应（融合多模态上下文）
-        response = self.dialogue.generate_response_fused(ctx)
+        try:
+            response = self.dialogue.generate_response_fused(ctx)
+        except Exception as e:
+            print(f"[Core] 回应生成异常: {e}")
+            response = ""
+
+        if not response:
+            response = "嗯？再说一遍好吗？"  # 兜底话术，避免静默
 
         print(f"[Core] 小智回应: {response}")
-
-        self.memory.add_dialogue("user",      user_text)
         self.memory.add_dialogue("assistant", response)
-
-        self.chat_queue.put(("assistant", response))
+        # 不再 chat_queue.put assistant，避免手机端 tts_audio + chat 同一句收两次
         self.audio.speak(response)
 
     # -------------------- 辅助：融合上下文构建 --------------------
 
     def _build_base_context(self, **overrides) -> MultiModalContext:
-        """从子模块读取共有字段，构建基础 MultiModalContext。"""
-        return MultiModalContext(
-            scene_desc=self.vision.current_scene_desc,
-            scene_type=self.vision.current_scene_type,
-            facing=self.vision.current_facing,
-            emotion=self.vision.current_emotion,
-            emotion_desc=self.vision.current_emotion_desc,
-            emotion_trend=self.memory.get_emotion_trend(),
-            audio_environment=self._infer_audio_environment(),
-            **overrides,
-        )
+        """从子模块读取共有字段，构建基础 MultiModalContext。overrides 会覆盖默认值。"""
+        defaults = {
+            "scene_desc":        self.vision.current_scene_desc,
+            "scene_type":        self.vision.current_scene_type,
+            "facing":            self.vision.current_facing,
+            "emotion":           self.vision.current_emotion,
+            "emotion_desc":      self.vision.current_emotion_desc,
+            "emotion_trend":     self.memory.get_emotion_trend(),
+            "audio_environment": self._infer_audio_environment(),
+        }
+        defaults.update(overrides)
+        return MultiModalContext(**defaults)
 
     # -------------------- 辅助：环境声推断 --------------------
 

@@ -5,7 +5,12 @@
 """
 
 # ==================== API ====================
-API_KEY = "7b071859975b45109ff3e1b550c4b2f8.EEr5KNazGHioPBJW"
+# 优先从环境变量 ZHIPU_API_KEY 读取，未设置时回退到内置 key（方便本地调试）
+import os as _os
+API_KEY = _os.environ.get(
+    "ZHIPU_API_KEY",
+    "7b071859975b45109ff3e1b550c4b2f8.EEr5KNazGHioPBJW",
+)
 
 # ==================== 场景 ====================
 SCENE_CONTEXT = "日常生活场景"   # 通用场景，不再限定超市
@@ -18,7 +23,7 @@ FRAME_QUALITY  = 65    # JPEG压缩质量
 
 # ==================== 场景分析 ====================
 EMOTION_INTERVAL      = 3      # DeepFace情绪检测间隔（秒，PC版保留）
-SCENE_INTERVAL        = 10     # 两次场景分析间隔（秒）
+SCENE_INTERVAL        = 6      # 两次场景分析间隔（秒，10→6 提升实时性）
 SCENE_CHANGE_THRESHOLD = 0.65  # 手持场景摄像头晃动大，阈值从0.4调高到0.65
 FORCE_SPEAK_EVERY     = 3      # 每N次分析强制说一次（旧逻辑兼容保留）
 
@@ -29,7 +34,7 @@ SILENCE_CHUNKS    = 4       # 连续N个0.5s静音后认为用户说完了
 
 # ==================== Whisper ====================
 WHISPER_MODEL_SIZE = "small"   # tiny / base / small / medium
-WHISPER_DEVICE     = "cuda"    # cuda 或 cpu
+WHISPER_DEVICE     = "cuda"    # cuda 或 cpu（加载失败会自动降级到 cpu）
 
 WHISPER_HALLUCINATIONS = [
     "字幕by索兰娅", "字幕", "索兰娅", "谢谢观看", "请订阅",
@@ -37,12 +42,26 @@ WHISPER_HALLUCINATIONS = [
     "谢谢", "谢谢。", ".", "。",
 ]
 
+# ==================== Silero VAD（人声预过滤，创新点：两级识别）====================
+# 手机端 RMS 初筛后，后端用 Silero VAD 神经网络二次确认是否为人声，
+# 再送 Whisper 转写。显著提升嘈杂环境下的识别准确率、降低幻觉。
+VAD_ENABLED            = True
+VAD_SPEECH_THRESHOLD   = 0.5    # 人声概率阈值（0~1），越高越严格
+VAD_MIN_SPEECH_MS      = 300    # 最短人声段，低于此值视为噪音
+VAD_MIN_SPEECH_RATIO   = 0.15   # 人声段占总音频比例下限
+
 # ==================== TTS ====================
 TTS_VOICE = "zh-CN-YunxiNeural"   # 男声；女声：zh-CN-XiaoxiaoNeural
+# edge-tts 访问 Bing，国内网络不稳时可配代理（HTTP/HTTPS/SOCKS）
+# 优先从环境变量 TTS_PROXY / HTTPS_PROXY / HTTP_PROXY 读取，空字符串=不走代理
+TTS_PROXY = _os.environ.get("TTS_PROXY") \
+         or _os.environ.get("HTTPS_PROXY") \
+         or _os.environ.get("HTTP_PROXY") \
+         or ""
 
 # ==================== 记忆 ====================
-MEMORY_MAX_BEHAVIORS  = 20    # 行为序列最多保留条数
-MEMORY_WINDOW_MINUTES = 10    # 意图推断只看最近N分钟的行为
+MEMORY_MAX_BEHAVIORS  = 15    # 行为序列最多保留条数（调小防记忆卡旧场景）
+MEMORY_WINDOW_MINUTES = 3     # 意图推断只看最近N分钟的行为（10→3，提高实时性）
 DIALOGUE_HISTORY_MAX  = 8     # 对话历史最多保留N条
 
 # ==================== Prompt ====================

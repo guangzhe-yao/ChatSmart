@@ -116,5 +116,6 @@ class MultiModalContext:
 
         if parts:
             ctx = " | ".join(parts)
-            return f"[{ctx}] 用户说: {self.user_text}"
+            # 上下文作为"系统备注"放在前面，user 内容明确标出，避免 LLM 把上下文复述到回答里
+            return f"（系统备注，不要在回答中复述：{ctx}）\n用户：{self.user_text}"
         return self.user_text

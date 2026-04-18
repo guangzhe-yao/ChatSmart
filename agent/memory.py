@@ -71,6 +71,12 @@ class MemoryModule:
         event = BehaviorEvent(scene_desc, intent)
         self._behaviors.append(event)
 
+    def clear_behaviors(self, reason: str = ""):
+        """清空行为序列（场景大变/镜头切换时调用，避免意图卡在旧场景）"""
+        if self._behaviors:
+            print(f"[Memory] 清空行为序列（{len(self._behaviors)}条）{reason}")
+        self._behaviors.clear()
+
     def get_recent_behaviors(self) -> list[BehaviorEvent]:
         """返回最近时间窗口内的行为"""
         cutoff = datetime.now() - timedelta(minutes=config.MEMORY_WINDOW_MINUTES)

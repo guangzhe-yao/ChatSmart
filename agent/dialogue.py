@@ -8,6 +8,7 @@ dialogue.py - 对话管理（多模态融合版）
 - 被动回应（generate_response_fused）：接收 MultiModalContext + 对话风格自适应
 """
 
+import re as _re
 import time as _time
 
 from zhipuai import ZhipuAI
@@ -17,6 +18,10 @@ import config
 
 # 主动发言结果中常见的前缀（LLM有时会自行添加）
 _BOT_PREFIXES = ("小智：", "小智:", "助手：", "[小智]")
+
+# LLM 偶尔会把上下文前缀（如 "[画面:... | 情绪:...] 用户说:..."）原样复述到回答开头，
+# 这里用正则一次性剥离掉。
+_CONTEXT_PREFIX_RE = _re.compile(r"^\s*\[[^\]]{0,80}\]\s*(用户说[:：])?\s*")
 
 
 class DialogueModule:
@@ -73,6 +78,8 @@ class DialogueModule:
         )
         result = resp.choices[0].message.content.strip()
         if strip_prefix:
+            # 先剥离 LLM 复述的上下文前缀，如 "[画面:... | 情绪:...] 用户说:"
+            result = _CONTEXT_PREFIX_RE.sub("", result, count=1).strip()
             for prefix in _BOT_PREFIXES:
                 if result.startswith(prefix):
                     result = result[len(prefix):].strip()

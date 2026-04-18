@@ -13,6 +13,7 @@ server.py - FastAPI + WebSocket
     {type:"audio_chunk", data:"<base64_pcm_int16>"}
     {type:"audio_end"}
     {type:"camera_switch", facing:"back"|"front"}
+    {type:"interrupt"}               # Barge-in：用户打断AI说话
     {type:"ping"}
 
   电脑 → 手机：
@@ -163,13 +164,16 @@ async def mobile_ws_ep(ws: WebSocket):
     print("[Server] 手机客户端已连接 ✓")
 
     # 注册TTS回调：TTS生成后通过此回调把mp3 bytes发回手机
+    # mp3_bytes 为空时（TTS失败），只推送文字，让UI仍能显示气泡，不假死
     def tts_callback(mp3_bytes: bytes, text: str):
-        data = {
-            "type": "tts_audio",
-            "data": base64.b64encode(mp3_bytes).decode("ascii"),
-            "text": text,
-        }
-        send_to_mobile(data)
+        if mp3_bytes:
+            send_to_mobile({
+                "type": "tts_audio",
+                "data": base64.b64encode(mp3_bytes).decode("ascii"),
+                "text": text,
+            })
+        else:
+            send_to_mobile({"type": "chat", "role": "assistant", "text": text})
         # 同步广播给浏览器端（显示文字）
         broadcast({"type": "chat", "role": "assistant", "text": text})
 
@@ -235,8 +239,33 @@ async def _handle_mobile_message(raw: str):
 
     elif t == "camera_switch":
         facing = msg.get("facing", "back")
-        print(f"[Server] 摄像头切换 → {facing}")
-        # facing 会在下一帧的 feed_frame 里更新，这里只打印日志
+        print(f"[Server] 摄像头切换 → {facing}，清空旧场景+行为记忆+待播TTS")
+        # 清空旧上下文，避免 LLM 还基于上一个镜头的场景/意图说话
+        if _agent:
+            with _agent.vision.frame_lock:
+                _agent.vision.current_frame = None   # 强制等新帧，避免用旧帧分析
+                _agent.vision.current_facing = facing
+            _agent.vision.current_scene_desc = ""
+            _agent.vision.last_scene_desc = ""
+            _agent.vision.current_scene_type = "indoor"
+            _agent.vision._pending_scene_type = "indoor"
+            _agent.vision._scene_confirm_count = 0
+            _agent.vision.current_attention_level = 0
+            _agent.vision.current_attention_hint = ""
+            _agent.vision.current_emotion = "neutral"
+            _agent.vision.current_emotion_desc = ""
+            _agent.memory.clear_behaviors(reason=f"camera→{facing}")
+            # 清待播 TTS 队列（保留正在播的那句），避免继续播旧画面的话
+            _agent.audio.clear_pending_tts()
+            # 重置主动发言节流计时器，切换后第一次 scene 分析能立即说
+            _agent.dialogue._last_spoke_time = 0.0
+
+    elif t == "interrupt":
+        # Barge-in：用户在 AI 说话期间开口打断
+        if _agent:
+            _agent.audio.interrupt_tts()
+        send_to_mobile({"type": "status", "state": "idle"})
+        broadcast({"type": "status", "state": "idle"})
 
     elif t == "ping":
         send_to_mobile({"type": "pong"})

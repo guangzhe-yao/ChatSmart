@@ -13,7 +13,18 @@
       "Bash(export JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64)",
       "Bash(adb install:*)",
       "Bash(adb shell:*)",
-      "Bash(export ANDROID_HOME=$HOME/Android/Sdk export JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64 export PATH=$PATH:$ANDROID_HOME/platform-tools:$ANDROID_HOME/cmdline-tools/latest/bin cd /home/yaoguangzhe/Desktop/GitHub/chatsmart_app /home/yaoguangzhe/flutter/bin/flutter build apk --debug)"
+      "Bash(export ANDROID_HOME=$HOME/Android/Sdk export JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64 export PATH=$PATH:$ANDROID_HOME/platform-tools:$ANDROID_HOME/cmdline-tools/latest/bin cd /home/yaoguangzhe/Desktop/GitHub/chatsmart_app /home/yaoguangzhe/flutter/bin/flutter build apk --debug)",
+      "Bash(python -c \"import silero_vad; print\\('silero-vad 已安装'\\)\")",
+      "Bash(python -c \"import torch; print\\('torch', torch.__version__, 'cuda?', torch.cuda.is_available\\(\\)\\)\")",
+      "Bash(python -c ' *)",
+      "Bash(conda run -n agent python -c ' *)",
+      "Bash(awk '{for\\(i=1;i<=NF;i++\\) if\\($i ~ /^192\\\\.168\\\\./ || $i ~ /^10\\\\./ || $i ~ /^172\\\\./\\) print $i}')",
+      "Bash(ip route *)",
+      "Bash(conda run *)",
+      "Bash(PYTHONUNBUFFERED=1 /home/yaoguangzhe/miniconda3/envs/agent/bin/python -u main.py)",
+      "Bash(pkill -9 -f \"python.*main.py\")",
+      "Bash(awk '{print $2}')",
+      "Bash(xargs -r kill -9)"
     ],
     "additionalDirectories": [
       "/home/yaoguangzhe/.gradle/caches/transforms-3"
