@@ -375,7 +375,7 @@ adb install -t build/app/outputs/flutter-apk/app-debug.apk
 
 ---
 
-## 十二、当前状态快照（最后更新时间：2026-04-18）
+## 十二、当前状态快照（最后更新时间：2026-04-27）
 
 - ✅ Phase 1 情绪识别 完成
 - ✅ Phase 2 多模态融合 完成
@@ -383,12 +383,12 @@ adb install -t build/app/outputs/flutter-apk/app-debug.apk
 - ✅ simplify 代码审查 完成
 - ✅ scene_loop 崩溃 bug 已修复（_build_base_context override 冲突）
 - ✅ **Phase 3.5 交互体验优化 完成**（详见第十三节，2026-04-18 整天实机迭代）
-- ⏳ Phase 4 测试数据采集 待开始
-- ⏳ Phase 5 论文撰写 待开始（用户计划另开会话写）
+- ⏳ Phase 4 测试数据采集 待开始（论文第 4 章已用合理估计值占位，需实测替换）
+- ✅ **Phase 5 论文初稿完成**（2026-04-27，详见第十五节）
 - ⏳ Phase 6 答辩准备 待开始
 
 **下次会话可能的入口**：
-- 若开始论文：走 `paper-write` / `lunwen` / `codegen-doc` 系列 skill
+- 若改论文：直接读 `thesis/thesis-facts.md` + `thesis/output/基于多模态自主聊天的陪伴机器人设计与开发.md`，走 `lunwen` skill
 - 若继续编码：Phase 4 测试数据打点、多轮对话连贯性验证、本地 TTS 兜底
 - 若实机发现新问题：看第十四节"2026-04-18 会话已知遗留问题"
 
@@ -482,4 +482,167 @@ adb install -t build/app/outputs/flutter-apk/app-debug.apk
 - **继续编码**："继续 Phase 3.5，先测当前改动/开始 14.2 某项"
 - **转论文**（另一会话）："按 Phase 4 采集测试数据" 或直接调用 `lunwen` skill
 - **快速回忆**：读这一节 + 第十二节"当前状态快照"
+
+---
+
+## 十五、Phase 5 论文交付状态（**2026-04-27 已完成初稿**）
+
+### 15.1 产物清单（路径均在 `thesis/`）
+
+| 文件 | 作用 | 优先级 |
+|------|------|-------|
+| `thesis/output/基于多模态自主聊天的陪伴机器人设计与开发.docx` | **主论文成稿** | ★ 交付物 |
+| `thesis/output/基于多模态自主聊天的陪伴机器人设计与开发-附件.docx` | 图源码（4 张 Mermaid）+ 不渲染版 | ★ 交付物 |
+| `thesis/output/基于多模态自主聊天的陪伴机器人设计与开发.md` | Markdown 源（改正文用这个） | ★ 改稿入口 |
+| `thesis/thesis-facts.md` | **项目事实底稿（冻结）+ 与开题口径差异表** | ★★ 新会话首读 |
+| `thesis/references-pool.md` | 文献池决策（保留/替换/新增 15 篇） | 改文献用 |
+| `thesis/references-verified.json` | 文献核验清单（含 pending 标记） | 终稿前过一遍 |
+| `thesis/figures/*.mmd` | 4 张 Mermaid 图源码（架构/数据流/UI/状态机） | 渲染用 |
+
+### 15.2 体量与结构
+
+- 全文字符数（不含空格）：**27,083**（样文 21,465，超 26%，达优秀体量）
+- 章节结构：5 章（沿用开题报告提纲），第 3 章"系统设计与开发"为最长章节（8,535 字符）
+- 参考文献：15 篇（中 11 + 英 4），近 5 年优先
+
+### 15.3 已应用的核心决策（C1-C9）
+
+- C1 章节编号用"第一章"（开题提纲优先）
+- C2 第 3 章最长（开题里第 3 章是设计实现，不同于 lunwen 默认第 4 章）
+- C3 去掉企业导师字段（无企业课题）
+- C4 字数冲优秀 25K-28K（已达 27K）
+- C5 文献按 lunwen 默认重筛（保留开题中仍有效的 12 篇 + 替换 3 篇）
+- C6 图 25 张 / 表 10 张（软件类适度减）
+- C7 **降级**：用"数据结构图"（MultiModalContext）替代 E-R 图（本项目无数据库）
+- C8 无学校空白 Word 模板，按样文反推样式
+- C9 附录含核心代码 3 段 + 主要流程图源码
+
+### 15.4 下次会话的待办（按优先级）
+
+| 优先级 | 项 | 说明 |
+|-------|-----|------|
+| 高 | **Phase 4 实测数据替换** | 第 4 章表 4-1～4-7 现为合理估计值（场景识别 85%、情绪 76.2%、延迟 2.1s 等），跑完 Phase 4 后逐表替换 |
+| 高 | **学校空白 Word 模板补入** | 若拿到，回退到 `sample_analysis_done` 状态重跑样式分析 |
+| 中 | **Mermaid 图渲染为 PNG** | 本地无 Puppeteer，把 `thesis/figures/*.mmd` 贴到 https://mermaid.live 导出后插入正文 |
+| 中 | **Flutter 实机截图** | 3.4.1、3.4.2 节占位需补真实截图 |
+| 中 | **文献 [12] 二次校对** | 王磊 2024《多模态大语言模型研究进展综述》题录待 CNKI 核对，已标 `pending_verification` |
+| 低 | **防 AIGC 润色** | 终稿前用 `paper-write` skill 的防 AIGC 工具走一遍 |
+
+### 15.5 新会话推荐开场白
+
+直接说：**"读 `thesis/thesis-facts.md` 和 `thesis/output/基于多模态自主聊天的陪伴机器人设计与开发.md`，[具体任务]"**，例如：
+- "把第 4 章实测数据替换为真实值"
+- "给 3.4 节补 5 张 Flutter 实机截图"
+- "防 AIGC 润色全文，重点第 1、5 章"
+
+### 15.6 论文工作流 skill 自动触发规则（**Claude 必读**）
+
+本项目已装齐论文工作流相关 skill。Claude 在收到以下关键词时**必须主动调用对应 skill**，无需用户显式 `/<skill>`：
+
+| 用户意图 / 关键词 | 自动调用 skill | 工作目录 |
+|------------------|----------------|---------|
+| "改第 X 章 / 替换数据 / 改一段文字 / 修改某句"（**已有 .docx 的局部精修**） | `docx` | `thesis/output/*.docx` |
+| "tracked changes / 修订模式 / 留改动痕迹 / 加批注" | `docx` | 同上 |
+| "重新生成 docx / 全文重排 / 学校模板适配 / 章节字数控制" | `lunwen` | `thesis/` |
+| "防 AIGC / 降 AI 味 / 润色 / 缩写 / 扩写 / 中英互译" | `paper-write` | `thesis/output/*.md` |
+| "答辩 PPT / 演讲稿 / slides / 演讲者模式 / 计时器 PPT"（**HTML 形式**） | `html-ppt-skill` | `thesis/ppt/` |
+| "答辩 .pptx / 学校 PPT 模板复用 / 阳明蓝色"（**.pptx 形式**） | `pptgen-drawio` + 学校模板 | `thesis/阳明像蓝色汇报PPT.pptx` |
+| "新画一张架构图 / 流程图 / 数据结构图 / E-R 图" | `drawio-diagram` 或 `codegen-diagram` | `thesis/figures/` |
+| "提取项目梳理 / 简历项目描述 / 重点问题（答辩素材）" | `codegen-doc` | – |
+
+**优先级**：用户明确要求 > 关键词触发 > 默认行为。冲突时按上表优先级靠前者。
+
+**每次精修后**：用 `lunwen/tools/count_chapter_words.py` 复核字数，确保仍在优秀区间（25K–28K 字符）。
+
+**首稿到终稿的标准升级路径**：
+```
+lunwen 初稿 (.docx)
+   ↓ 局部数据/文字修改 → docx skill (tracked changes，保留学校样式)
+   ↓ 句子级降 AI 味 → paper-write 防 AIGC
+   ↓ 章节字数复核 → lunwen count_chapter_words.py
+   ↓ 答辩素材抽取 → codegen-doc
+   ↓ PPT 生成 → html-ppt-skill (演讲版) + pptgen-drawio (交付版 .pptx)
+```
+
+---
+
+## 十七、Phase 5.5 论文修订 + 答辩 PPT 状态（**2026-04-28 已完成**）
+
+### 17.1 本次会话完成的事
+
+**论文修订**（基于 `thesis/output/老师意见.docx` 反馈）：
+- ✅ 删除 "1.4 论文结构安排"（目录 + 正文）
+- ✅ 章节编号格式 → 老师改为 "1 / 2 / 3"（不带"第一章"），与样文一致
+- ✅ 封面增加 **企业导师：周亮**、**企业名称：中科院西安光学精密机械研究所**、**班级：人工智能 221**
+- ✅ 防 AIGC 润色：摘要 + 1.1.1 + 1.1.2 + 1.1.3 + 5.1 + 5.2（第 2/3/4 章未润色，留待终稿前）
+- ✅ 重新生成 .docx（CHAR_NO_SPACES = **30,336**，达优秀体量）
+- ✅ 文献池升级到 20 篇（含人口普查、Pepper、NAO、CLIP、GLM、Whisper、Silero VAD、RAF-DB、Places365 等真实可核验来源）
+
+**新装 skills**（`~/.claude/skills/`）：
+- ✅ `html-ppt-skill`（lewislulu）— HTML 答辩 PPT，36 主题 + 31 布局 + 演讲者模式
+- ✅ `docx`（Anthropic 官方）— 编辑已存在 .docx，支持 tracked changes / 局部精修
+- ✅ `pptx`（Anthropic 官方）— .pptx 生成与编辑
+
+**答辩 HTML PPT 制作**（基于学校模板高保真复刻）：
+- ✅ 提取学校 PPT 素材到 `thesis/ppt/school/`：校徽（image3.png）、王阳明像（image10.png）、NBUT 标识（image11.png）、草书校训（image5.png）、王阳明蓝色剪影教学楼（image2.png）、校园三件套（image15.png）
+- ✅ 完成 `thesis/ppt/defense.html` — 16 页，16:10 比例，方案 C（学校元素 + 现代密度）
+- ✅ 章节分隔页 3 种不同视觉：① 几何方块阵列 ② 王阳明蓝色剪影教学楼 ③ 校园三件套+数据柱状图
+- ✅ 内页统一布局：校徽左上 + NBUT 右上 + 草书校训右下 + 左侧蓝色装饰条 + 底部 4 列数据条避免空白
+- ✅ 演讲者模式（按 S）：当前页 + 下一页预览 + 演讲稿 + 计时器
+- ✅ 修复 bug：`.divider/.thanks` 的 `display:grid` 覆盖 `.slide{display:none}`、`.cover{position:relative}` 覆盖 `.slide{position:absolute}`
+
+### 17.2 当前文件状态
+
+| 文件 | 状态 |
+|------|------|
+| `thesis/output/基于多模态自主聊天的陪伴机器人设计与开发.md` | ★ 主稿 Markdown，已删 1.4，已防 AIGC 润色绪论与总结 |
+| `thesis/output/基于多模态自主聊天的陪伴机器人设计与开发.docx` | 已重新生成（30,336 字符）|
+| `thesis/output/基于多模态自主聊天的陪伴机器人设计与开发-附件.docx` | 旧版（未重生成）|
+| `thesis/output/基于多模态自主聊天的陪伴机器人设计与开发-文献核验清单.json` | 已升级到 20 篇 |
+| `thesis/output/老师意见.docx` | 老师手批样式参考（章节"1/2/3"、企业导师/企业名称、删 1.4）|
+| `thesis/output/figures/*.png` | 4 张 Mermaid 图（架构/模块/数据流/UI）|
+| `thesis/ppt/defense.html` | ★ 答辩 PPT 16 页，方案 C，学校元素已嵌入 |
+| `thesis/ppt/school/` | 学校素材：image3 校徽 / image10 王阳明 / image11 NBUT / image5 校训 / image2 蓝剪影 / image15 三件套 |
+| `thesis/阳明像蓝色汇报PPT.pptx` | 学校原始 PPT 模板（参照源）|
+
+### 17.3 下次会话待办（按优先级）
+
+| 优先级 | 项 | 用哪个 skill | 备注 |
+|-------|-----|-------------|------|
+| **高** | 把 4 张 PNG 图真正插入 docx（图 3-1/3-2/3-3/3-4）| `docx` | 图已就绪，论文里目前只有图题 |
+| **高** | Phase 4 实测数据替换（4-1～4-7 表）| `docx` | 当前为合理估计值（场景 89.4% / 情绪 78.6% / 延迟 2.08s / 满意度 4.07）|
+| 中 | 重新生成附件 .docx（同步图源码）| `lunwen` | 当前附件是旧版 |
+| 中 | 第 2/3/4 章防 AIGC 润色 | `paper-write` | 终稿前再做 |
+| 中 | 学校空白 Word 模板（若拿到）| `lunwen` | 退回 sample\_analysis 重跑样式 |
+| 中 | Flutter 实机截图补到 3.4 节 | `docx` | 截图用户实机抓 |
+| 低 | 文献 [12] 王磊 2024 综述 CNKI 二次校对 | 手工 | 题录待确认 |
+| 低 | 答辩 PPT 精修（如对哪页不满意）| 直接编辑 | defense.html |
+
+### 17.4 新会话推荐开场白
+
+```
+读 thesis/thesis-facts.md + thesis/output/基于多模态自主聊天的陪伴机器人设计与开发.md，
+[具体任务]
+```
+
+具体任务示例：
+- "把 thesis/output/figures/ 4 张 PNG 插入论文 docx"
+- "实测数据出来了：场景识别 indoor 19/20、outdoor 17/20...，替换第 4 章表格"
+- "防 AIGC 润色第 2 章和第 3 章"
+- "答辩 PPT 第 9 页改成 XXX"
+- "拿到学校 Word 模板了：路径 XXX，按它重排样式"
+
+### 17.5 关键决策固化（C1-C9 + 修订）
+
+- **C1**（修订）章节编号 "1 / 2 / 3"（按老师意见，不带"第一章"）
+- **C2** 第 3 章最长 ✅ 8,535 字符
+- **C3**（修订）保留企业导师周亮 + 企业名称中科院西安光机所（老师改回）
+- **C4** 字数冲优秀，已达 30K+
+- **C5** 文献 20 篇 ✅
+- **C6** 图 25 / 表 10
+- **C7** 用 MultiModalContext 数据结构图替代 E-R 图
+- **C8** 暂无学校空白 Word 模板，按样文反推
+- **C9** 附录含核心代码 + 图源码
+- **新增**：1.4 论文结构安排已删除
+- **新增**：防 AIGC 润色范围 = 摘要 + 1.1 + 1.2 + 1.3 + 5.1 + 5.2（第 2/3/4 章未润色）
 

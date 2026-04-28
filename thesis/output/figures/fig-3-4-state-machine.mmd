@@ -1,0 +1,17 @@
+%% 图 3-4 会话状态机
+stateDiagram-v2
+    [*] --> idle
+    idle --> listening : VAD 触发
+    listening --> thinking : audio_end
+    thinking --> speaking : LLM 返回
+    speaking --> idle : TTS 播放完成
+    speaking --> idle : 收到 interrupt
+
+    idle --> thinking : 主动触发 (四重)
+    note right of thinking
+        四重触发:
+        1. scene_change
+        2. interval
+        3. emotion_care
+        4. attention
+    end note

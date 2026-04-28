@@ -1,0 +1,28 @@
+%% 图 3-2 ChatSmart 一次完整对话的数据流图
+sequenceDiagram
+    participant U as 用户
+    participant M as 手机(Flutter)
+    participant B as 后端(AgentCore)
+    participant V as GLM-4V-Flash
+    participant L as GLM-4-Flash
+    participant T as Edge-TTS
+
+    loop 每 5 秒
+        M->>B: frame (base64 JPEG)
+    end
+    B->>V: 视觉分析 Prompt
+    V-->>B: {scene, emotion, emotion_desc}
+    B->>B: 更新 MultiModalContext
+
+    U->>M: 开始说话
+    M->>B: audio_start
+    M->>B: audio_chunk * N
+    M->>B: audio_end
+    B->>B: Silero VAD 复筛
+    B->>B: Whisper 识别
+    B->>L: System + 多模态上下文 + 用户文本
+    L-->>B: 回复文本
+    B->>T: 合成请求
+    T-->>B: MP3
+    B->>M: tts_audio (MP3 + text)
+    M->>U: 播放 + 气泡显示

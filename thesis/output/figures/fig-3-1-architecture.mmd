@@ -1,0 +1,33 @@
+%% 图 3-1 ChatSmart 系统总体架构图
+flowchart LR
+    subgraph Mobile["手机感知端 (Flutter / Android)"]
+        Cam[相机<br/>5s 周期抓帧]
+        Mic[麦克风<br/>流式 PCM]
+        Spk[扬声器<br/>TTS 播放]
+        UI[主界面<br/>头像+气泡+按钮]
+    end
+
+    subgraph Backend["局域网后端 (Python / FastAPI)"]
+        Core[AgentCore<br/>协调中枢]
+        Vision[Vision<br/>VLM 调用]
+        Audio[Audio<br/>VAD + STT + TTS]
+        Dialogue[Dialogue<br/>Prompt + LLM]
+        Memory[Memory<br/>行为/情绪/历史]
+        Ctx[Context<br/>MultiModalContext]
+    end
+
+    subgraph Cloud["云端大模型"]
+        VLM[GLM-4V-Flash<br/>视觉语言模型]
+        LLM[GLM-4-Flash<br/>对话模型]
+        TTS[Edge-TTS<br/>语音合成]
+    end
+
+    Cam --WebSocket frame--> Core
+    Mic --WebSocket audio--> Core
+    Core --> Vision --HTTPS--> VLM
+    Core --> Audio --HTTPS--> TTS
+    Core --> Dialogue --HTTPS--> LLM
+    Core --> Memory
+    Core --> Ctx
+    TTS --tts_audio--> Spk
+    Dialogue --chat/status--> UI

@@ -1,0 +1,844 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>基于多模态自主聊天的陪伴机器人设计与开发 — 答辩</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+:root{
+  --blue-50:#E5ECFF; --blue-100:#D6E2FF; --blue-200:#B6CCFF;
+  --blue-400:#5589DD; --blue-500:#3B8BF1; --blue-600:#307FE4;
+  --blue-700:#2A62D1; --blue-800:#0041E2; --blue-900:#0E32DC; --blue-950:#08206B;
+  --ink-1:#0F1A33; --ink-2:#3D4A66; --ink-3:#7A869F; --line:#E1E7F4;
+  --bg:#fff; --bg-soft:#F6F9FF;
+  --ok:#22A06B; --warn:#E89B2A; --bad:#C00000;
+  --grad-cover:linear-gradient(135deg,#0E32DC 0%,#2A62D1 50%,#307FE4 100%);
+  --grad-head:linear-gradient(90deg,#0E32DC,#307FE4 60%,transparent);
+  --shadow-1:0 4px 18px rgba(14,50,220,.08);
+  --shadow-2:0 12px 40px rgba(14,50,220,.14);
+  --rad-s:6px; --rad-m:10px; --rad-l:18px;
+  --font:"Noto Sans SC","Source Han Sans CN","PingFang SC","Microsoft YaHei",sans-serif;
+  --mono:"JetBrains Mono",SFMono-Regular,Menlo,Consolas,monospace;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:#080d1a;font-family:var(--font);color:var(--ink-1);overflow:hidden;-webkit-font-smoothing:antialiased}
+
+/* 16:10 舞台容器 — 1600×1000 base */
+.stage{position:fixed;inset:0;display:flex;align-items:center;justify-content:center}
+.deck{width:100vmin;height:62.5vmin;max-width:177.78vmin;max-height:111.11vmin;aspect-ratio:16/10;position:relative;box-shadow:0 30px 80px rgba(0,0,0,.5)}
+@media (min-aspect-ratio: 16/10){.deck{width:auto;height:90vh;}}
+@media (max-aspect-ratio: 16/10){.deck{width:96vw;height:auto;}}
+
+.slide{position:absolute;inset:0;display:none !important;flex-direction:column;background:var(--bg);overflow:hidden}
+.slide.active{display:flex !important;animation:slideIn .55s cubic-bezier(.22,1,.36,1)}
+.slide.divider.active,.slide.thanks.active{display:grid !important}
+@keyframes slideIn{from{opacity:0;transform:translateY(12px) scale(.992)}to{opacity:1;transform:none}}
+
+/* ============ 通用学校元素（每页公用，封面/分隔页/致谢例外） ============ */
+.school-logo{position:absolute;left:34px;top:24px;height:38px;z-index:5}
+.school-nbut{position:absolute;right:34px;top:22px;height:42px;z-index:5}
+.school-motto{position:absolute;right:34px;bottom:18px;height:28px;z-index:5;opacity:.85}
+.school-motto-w{filter:brightness(0) invert(1)}
+
+/* ============ 内页布局 ============ */
+.slide.page{padding:78px 56px 60px 56px}
+.slide.page .l-deco{position:absolute;left:0;top:80px;bottom:60px;width:56px;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:8px;z-index:1}
+.slide.page .l-deco .sq{width:14px;height:14px;background:var(--blue-700);opacity:.18}
+.slide.page .l-deco .sq:nth-child(2){opacity:.32;background:var(--blue-600)}
+.slide.page .l-deco .sq:nth-child(3){opacity:.5;background:var(--blue-500)}
+.slide.page .l-deco .sq:nth-child(4){opacity:.7;background:var(--blue-600)}
+.slide.page .l-deco .sq:nth-child(5){opacity:.9;background:var(--blue-700)}
+.slide.page .l-deco .bar{width:3px;flex:1;background:linear-gradient(180deg,var(--blue-900),var(--blue-500),transparent);margin-top:8px}
+
+.head{display:flex;align-items:center;gap:18px;padding-left:8px;padding-bottom:14px;margin-bottom:18px;border-bottom:1px solid var(--line);position:relative}
+.head::after{content:"";position:absolute;left:8px;bottom:-1px;width:140px;height:3px;background:var(--grad-head)}
+.head-c{width:38px;height:38px;border-radius:50%;border:3px solid var(--blue-700);display:flex;align-items:center;justify-content:center;color:var(--blue-700);font-weight:700;font-family:var(--mono);font-size:14px;flex-shrink:0;position:relative}
+.head-c::before{content:"";position:absolute;inset:-7px;border:1.5px solid var(--blue-300);border-color:var(--blue-700) transparent transparent transparent;border-radius:50%;transform:rotate(-30deg);opacity:.35}
+.title{font-size:26px;font-weight:700;color:var(--blue-950);letter-spacing:-.01em;line-height:1.15}
+.subtitle{font-size:11px;color:var(--ink-3);letter-spacing:.18em;font-weight:500;text-transform:uppercase;margin-top:3px}
+
+.body{flex:1;display:flex;flex-direction:column;gap:14px;font-size:16px;line-height:1.65;color:var(--ink-2);min-height:0;padding-left:8px}
+.body strong,.body b{color:var(--blue-900);font-weight:600}
+
+.foot{display:flex;justify-content:space-between;align-items:center;padding:10px 0 0 8px;margin-top:10px;border-top:1px solid var(--line);font-size:11px;color:var(--ink-3);letter-spacing:.05em}
+.foot .who{display:flex;align-items:center;gap:8px}
+.foot .who::before{content:"";width:5px;height:5px;background:var(--blue-700);border-radius:50%;box-shadow:0 0 0 2.5px rgba(48,127,228,.18)}
+.foot .pn{font-family:var(--mono);font-weight:500}
+.foot .pn b{color:var(--blue-700);font-size:14px}
+
+/* ============ COVER ============ */
+.cover{background:var(--grad-cover);color:#fff;padding:0;overflow:hidden}
+.cover .top-band{position:absolute;left:0;right:0;top:0;height:42%;background:var(--grad-cover);overflow:hidden}
+.cover .top-band::before{content:"";position:absolute;inset:0;background:radial-gradient(ellipse 60% 80% at 30% 0%,rgba(255,255,255,.18) 0%,transparent 50%),radial-gradient(ellipse 70% 100% at 70% 0%,rgba(255,255,255,.10) 0%,transparent 60%)}
+.cover .top-band::after{content:"";position:absolute;inset:0;background-image:linear-gradient(135deg,transparent 49%,rgba(255,255,255,.08) 50%,transparent 51%),linear-gradient(45deg,transparent 49%,rgba(255,255,255,.05) 50%,transparent 51%);background-size:200px 200px,260px 260px}
+.cover .yangming{position:absolute;left:34px;bottom:0;height:78%;opacity:.18;filter:brightness(2) saturate(0)}
+.cover .card{position:absolute;left:60px;right:60px;top:24%;bottom:14%;background:#fff;border-radius:8px;padding:50px 60px;display:flex;flex-direction:column;justify-content:space-between;color:var(--ink-1);box-shadow:0 30px 80px rgba(0,0,0,.25);z-index:3}
+.cover .card-top{display:flex;align-items:center;justify-content:center;gap:18px}
+.cover .card-top::before,.cover .card-top::after{content:"";flex:1;max-width:160px;height:2px;background:linear-gradient(90deg,transparent,var(--blue-600))}
+.cover .card-top::after{background:linear-gradient(90deg,var(--blue-600),transparent)}
+.cover .card-top img{height:54px}
+.cover .card-mid{display:flex;flex-direction:column;align-items:center;gap:14px;text-align:center}
+.cover .eyebrow{font-size:13px;letter-spacing:.4em;color:var(--blue-700);font-family:var(--mono);font-weight:500}
+.cover h1{font-size:54px;font-weight:800;line-height:1.18;letter-spacing:-.02em;color:var(--blue-950)}
+.cover h1 span{display:block;font-size:18px;font-weight:300;letter-spacing:.08em;color:var(--blue-600);margin-top:12px;font-family:var(--mono)}
+.cover .pill{display:flex;background:var(--bg-soft);border-radius:99px;overflow:hidden;border:1px solid var(--blue-100);font-size:14px;margin-top:6px}
+.cover .pill .l{background:var(--blue-700);color:#fff;padding:8px 22px;letter-spacing:.1em;font-weight:500}
+.cover .pill .r{padding:8px 26px;color:var(--blue-900);font-weight:500}
+.cover .meta{display:grid;grid-template-columns:repeat(2,1fr);gap:6px 32px;font-size:13px;color:var(--ink-2);width:100%;margin-top:10px}
+.cover .meta div{padding:5px 12px;border-left:2px solid var(--blue-200);background:var(--bg-soft)}
+.cover .meta b{color:var(--blue-700);font-size:11px;letter-spacing:.15em;display:inline-block;width:70px}
+.cover-motto{position:absolute;right:46px;bottom:18px;height:32px;z-index:4;filter:brightness(0) invert(1);opacity:.9}
+.cover-defense{position:absolute;left:46px;bottom:18px;color:#fff;font-family:var(--mono);font-size:11px;letter-spacing:.4em;opacity:.7;z-index:4}
+
+/* ============ DIVIDER (章节分隔页 - 学校目录页样式) ============ */
+.divider{padding:0;grid-template-columns:42% 58%;background:#fff;overflow:hidden}
+.divider .left{background:var(--grad-cover);color:#fff;padding:50px 36px;display:flex;flex-direction:column;justify-content:space-between;position:relative;overflow:hidden}
+.divider .left::before{content:"";position:absolute;inset:0;background-image:radial-gradient(ellipse at 20% 10%,rgba(255,255,255,.15) 0%,transparent 40%),radial-gradient(circle at 80% 90%,rgba(85,137,221,.3) 0%,transparent 50%);pointer-events:none}
+.divider .left .yangming{position:absolute;right:-30px;bottom:-20px;height:75%;opacity:.22;filter:brightness(1.5) saturate(.4);z-index:1}
+.divider .left .silhouette{position:absolute;right:-40px;bottom:0;width:90%;opacity:.32;mix-blend-mode:screen;z-index:1;filter:brightness(2)}
+.divider .left .campus{position:absolute;left:0;right:0;bottom:0;width:100%;opacity:.45;z-index:1}
+.divider .left .geo-grid{position:absolute;right:30px;bottom:50px;width:170px;height:170px;display:grid;grid-template-columns:repeat(4,1fr);grid-template-rows:repeat(4,1fr);gap:6px;z-index:1;opacity:.55}
+.divider .left .geo-grid span{background:rgba(255,255,255,.18);border-radius:2px}
+.divider .left .geo-grid span:nth-child(2),.divider .left .geo-grid span:nth-child(7),.divider .left .geo-grid span:nth-child(11),.divider .left .geo-grid span:nth-child(14){background:rgba(255,255,255,.42)}
+.divider .left .geo-grid span:nth-child(4),.divider .left .geo-grid span:nth-child(9),.divider .left .geo-grid span:nth-child(16){background:rgba(255,255,255,.65)}
+.divider .left .data-bars{position:absolute;left:24px;bottom:90px;display:flex;align-items:flex-end;gap:8px;height:90px;z-index:1;opacity:.55}
+.divider .left .data-bars span{width:14px;background:linear-gradient(180deg,rgba(255,255,255,.85),rgba(255,255,255,.25));border-radius:2px}
+.divider .left .grid{position:absolute;inset:0;background-image:linear-gradient(rgba(255,255,255,.05) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.05) 1px,transparent 1px);background-size:36px 36px;pointer-events:none}
+.divider .left .top-row{display:flex;align-items:center;gap:12px;font-size:11px;letter-spacing:.3em;opacity:.85;font-family:var(--mono);position:relative;z-index:2}
+.divider .left .top-row::before{content:"";width:24px;height:1px;background:rgba(255,255,255,.6)}
+.divider .left .num-big{font-size:200px;font-weight:900;line-height:.9;letter-spacing:-.05em;background:linear-gradient(180deg,rgba(255,255,255,.95) 0%,rgba(255,255,255,.25) 100%);-webkit-background-clip:text;background-clip:text;color:transparent;position:relative;z-index:2;margin:18px 0 12px}
+.divider .left .ttl{font-size:38px;font-weight:700;letter-spacing:.05em;position:relative;z-index:2;line-height:1.25}
+.divider .left .bottom-row{position:relative;z-index:2;font-size:11px;letter-spacing:.25em;opacity:.7;font-family:var(--mono);display:flex;justify-content:space-between;align-items:center}
+.divider .left .bottom-row img{height:26px;filter:brightness(0) invert(1);opacity:.85}
+.divider .right{padding:50px 50px 40px;display:flex;flex-direction:column;gap:18px;position:relative}
+.divider .right .school-logo{left:auto;right:34px;top:24px}
+.divider .right .school-nbut{display:none}
+.divider .right .eyebrow{font-size:11px;letter-spacing:.3em;color:var(--blue-700);font-family:var(--mono);font-weight:500;margin-top:60px}
+.divider .right h2{font-size:30px;color:var(--blue-950);font-weight:700;letter-spacing:-.01em;line-height:1.3}
+.divider .right .desc{font-size:15px;line-height:1.75;color:var(--ink-2);font-weight:300}
+.divider .right .preview{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:auto}
+.divider .right .preview .item{padding:12px 14px;background:var(--bg-soft);border-left:3px solid var(--blue-600);border-radius:6px}
+.divider .right .preview .item .n{font-size:11px;color:var(--blue-700);font-family:var(--mono);font-weight:600;letter-spacing:.1em}
+.divider .right .preview .item .t{font-size:14px;color:var(--blue-950);font-weight:600;margin-top:2px}
+.divider .right .school-motto{right:50px;bottom:30px;height:24px}
+
+/* ============ COMPONENTS ============ */
+.lead{font-size:17px;line-height:1.6;color:var(--ink-2);max-width:1100px;font-weight:300;margin-bottom:2px}
+.lead b{font-weight:600}
+
+.cards-3{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.cards-2{display:grid;grid-template-columns:repeat(2,1fr);gap:14px}
+.cards-4{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.card{background:var(--bg-soft);border:1px solid var(--line);border-left:4px solid var(--blue-600);border-radius:var(--rad-m);padding:14px 16px;transition:all .3s;animation:fadeUp .6s both}
+.card:hover{transform:translateY(-2px);box-shadow:var(--shadow-1);border-left-color:var(--blue-900)}
+.card .ico{width:30px;height:30px;background:var(--blue-50);color:var(--blue-700);border-radius:6px;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13px;margin-bottom:8px;font-family:var(--mono)}
+.card h4{font-size:15px;color:var(--blue-950);font-weight:600;margin-bottom:5px;line-height:1.3}
+.card p{font-size:13px;color:var(--ink-3);line-height:1.6}
+.card.accent{background:linear-gradient(135deg,var(--blue-50),var(--bg-soft));border-left-color:var(--blue-900)}
+.card.green{border-left-color:var(--ok)}
+.card.green .ico{background:#E8F5ED;color:var(--ok)}
+.card.warn{border-left-color:var(--warn)}
+.card.warn .ico{background:#FFF4E5;color:var(--warn)}
+@keyframes fadeUp{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+
+.kpi{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+.kpi .item{background:linear-gradient(135deg,var(--blue-50),#fff);border:1px solid var(--blue-100);border-radius:var(--rad-m);padding:14px 12px;text-align:center;transition:all .3s;position:relative;overflow:hidden;animation:fadeUp .6s both}
+.kpi .item:hover{transform:translateY(-3px);box-shadow:var(--shadow-2)}
+.kpi .item::before{content:"";position:absolute;top:0;left:0;right:0;height:3px;background:var(--grad-head)}
+.kpi .num{font-size:28px;font-weight:800;color:var(--blue-700);letter-spacing:-.02em;font-family:var(--mono);line-height:1.1}
+.kpi .lbl{font-size:11px;color:var(--ink-3);margin-top:4px;line-height:1.4}
+
+table{border-collapse:collapse;width:100%;font-size:13px;background:#fff;border-radius:var(--rad-s);overflow:hidden;box-shadow:var(--shadow-1)}
+th{background:linear-gradient(90deg,var(--blue-900),var(--blue-700));color:#fff;font-weight:500;letter-spacing:.04em;padding:8px 12px;text-align:left;font-size:12px}
+td{padding:7px 12px;border-bottom:1px solid var(--line);font-size:12px;color:var(--ink-2)}
+tr:nth-child(even) td{background:var(--bg-soft)}
+tr:hover td{background:var(--blue-50)}
+tr.hl td{background:var(--blue-50);font-weight:500;color:var(--blue-900)}
+.tag-ok{display:inline-block;padding:1px 7px;background:#E8F5ED;color:var(--ok);font-size:11px;border-radius:99px;font-weight:500}
+.tag-bad{display:inline-block;padding:1px 7px;background:#FFEAEA;color:var(--bad);font-size:11px;border-radius:99px;font-weight:500}
+.tag-mid{display:inline-block;padding:1px 7px;background:#FFF4E5;color:var(--warn);font-size:11px;border-radius:99px;font-weight:500}
+
+.bullet-list{display:flex;flex-direction:column;gap:7px}
+.bullet-list li{list-style:none;padding:8px 12px 8px 38px;background:var(--bg-soft);border-radius:var(--rad-s);border-left:3px solid var(--blue-400);position:relative;transition:all .3s;animation:fadeUp .5s both;font-size:13px;line-height:1.55}
+.bullet-list li:hover{background:var(--blue-50);border-left-color:var(--blue-700);transform:translateX(3px)}
+.bullet-list li::before{content:counter(li,decimal-leading-zero);counter-increment:li;position:absolute;left:12px;font-family:var(--mono);font-weight:700;color:var(--blue-700);font-size:11px;top:9px}
+.bullet-list{counter-reset:li}
+.bullet-list li b{color:var(--blue-900)}
+.bullet-list li small{display:block;color:var(--ink-3);font-size:11px;margin-top:2px;font-weight:400;line-height:1.5}
+
+.code{background:#0d1726;color:#e6e9f0;padding:14px 16px;border-radius:var(--rad-m);font-family:var(--mono);font-size:11px;line-height:1.6;overflow:auto;border:1px solid #1a2640;position:relative;flex:1}
+.code::before{content:"";position:absolute;top:8px;right:12px;width:42px;height:7px;background:linear-gradient(90deg,#ff5f56 33%,#ffbd2e 33% 66%,#27c93f 66%);border-radius:99px;opacity:.5}
+.code .c{color:#7a8aa8} .code .k{color:#fde68a} .code .s{color:#a8e6c5} .code .v{color:#7dd3fc} .code .n{color:#f0a3a3}
+
+.flow{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:nowrap}
+.flow .step{flex:1;min-width:0;background:linear-gradient(135deg,var(--blue-50),#fff);border:1px solid var(--blue-100);border-radius:var(--rad-m);padding:11px 10px;text-align:center;font-size:12px;color:var(--blue-900);font-weight:500;transition:all .3s;position:relative}
+.flow .step:hover{background:linear-gradient(135deg,var(--blue-100),var(--blue-50));transform:translateY(-2px)}
+.flow .step .n{font-size:9px;color:var(--blue-600);font-weight:600;letter-spacing:.1em;font-family:var(--mono);display:block;margin-bottom:2px}
+.flow .arr{color:var(--blue-400);font-size:14px;font-weight:300;flex-shrink:0}
+
+.fig-box{background:#fff;border:1px solid var(--line);border-radius:var(--rad-m);padding:10px;text-align:center;flex:1;display:flex;flex-direction:column;justify-content:center;box-shadow:var(--shadow-1);min-height:0}
+.fig-box img{max-width:100%;max-height:100%;object-fit:contain;margin:0 auto;display:block;flex:1;min-height:0}
+.fig-box .cap{font-size:11px;color:var(--ink-3);margin-top:6px;letter-spacing:.05em;flex-shrink:0}
+.fig-box .cap b{color:var(--blue-900);font-weight:600}
+
+.split{display:grid;grid-template-columns:1.05fr 1fr;gap:16px;flex:1;min-height:0}
+.split.eq{grid-template-columns:1fr 1fr}
+.split>*{min-width:0;display:flex;flex-direction:column;gap:8px}
+.h-sub{font-size:14px;color:var(--blue-900);font-weight:600;margin-bottom:6px;display:flex;align-items:center;gap:8px;flex-shrink:0}
+.h-sub::before{content:"";width:3px;height:14px;background:var(--blue-700);border-radius:2px}
+
+.note{background:linear-gradient(135deg,var(--blue-50),#fff);border-radius:var(--rad-m);padding:10px 14px;font-size:12px;color:var(--ink-2);line-height:1.55;border:1px solid var(--blue-100)}
+.note b{color:var(--blue-900)}
+
+.bottom-strip{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;padding:10px 0;flex-shrink:0}
+.bottom-strip .blk{background:var(--blue-900);color:#fff;padding:8px 12px;border-radius:var(--rad-s);text-align:center;font-size:11px;line-height:1.4}
+.bottom-strip .blk .v{font-size:18px;font-weight:700;color:#fff;font-family:var(--mono);display:block;margin-bottom:2px}
+.bottom-strip .blk:nth-child(2){background:var(--blue-700)}
+.bottom-strip .blk:nth-child(3){background:var(--blue-600)}
+.bottom-strip .blk:nth-child(4){background:var(--blue-500)}
+
+/* ============ THANKS ============ */
+.thanks{padding:0;grid-template-columns:42% 58%;background:#fff;overflow:hidden}
+.thanks .left{background:var(--grad-cover);color:#fff;padding:50px 36px;display:flex;flex-direction:column;justify-content:space-between;position:relative;overflow:hidden}
+.thanks .left::before{content:"";position:absolute;inset:0;background-image:radial-gradient(ellipse at 20% 10%,rgba(255,255,255,.15) 0%,transparent 40%),radial-gradient(circle at 80% 90%,rgba(85,137,221,.3) 0%,transparent 50%)}
+.thanks .left .yangming{position:absolute;right:-30px;bottom:-20px;height:75%;opacity:.22;filter:brightness(1.5) saturate(.4)}
+.thanks .left .grid{position:absolute;inset:0;background-image:linear-gradient(rgba(255,255,255,.05) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.05) 1px,transparent 1px);background-size:36px 36px}
+.thanks .left .ttl{position:relative;z-index:2;font-size:108px;font-weight:200;letter-spacing:.4em;line-height:1.1}
+.thanks .left .ttl-en{position:relative;z-index:2;font-size:14px;letter-spacing:.4em;font-family:var(--mono);opacity:.75;margin-top:6px}
+.thanks .left .motto{position:relative;z-index:2;height:32px;filter:brightness(0) invert(1);opacity:.85;align-self:flex-start}
+.thanks .right{padding:60px 50px;display:flex;flex-direction:column;justify-content:center;gap:22px;position:relative}
+.thanks .right .school-logo{left:auto;right:34px;top:24px}
+.thanks .right .school-nbut{display:none}
+.thanks .right h2{font-size:24px;color:var(--blue-950);font-weight:700;margin-top:36px}
+.thanks .right .lns{display:flex;flex-direction:column;gap:10px}
+.thanks .right .lns .ln{padding:10px 14px;background:var(--bg-soft);border-left:3px solid var(--blue-600);border-radius:6px;font-size:14px;color:var(--ink-2);line-height:1.6}
+.thanks .right .lns .ln b{color:var(--blue-900)}
+.thanks .right .qa{padding:12px 30px;background:var(--blue-900);color:#fff;border-radius:99px;font-size:16px;letter-spacing:.4em;display:inline-block;font-family:var(--mono);font-weight:500;align-self:center;box-shadow:var(--shadow-2)}
+
+/* ============ PRESENTER ============ */
+.presenter{position:fixed;inset:0;background:rgba(8,12,30,.96);color:#fff;z-index:100;display:none;padding:20px;grid-template-columns:1.4fr 1fr;grid-template-rows:auto 1fr auto;gap:14px;font-family:var(--font)}
+.presenter.show{display:grid}
+.p-head{grid-column:1/3;display:flex;justify-content:space-between;align-items:center;padding-bottom:8px;border-bottom:1px solid rgba(255,255,255,.1)}
+.p-head h3{font-size:14px;letter-spacing:.2em;color:#8aa1c4;font-weight:500}
+.p-head .pg{font-family:var(--mono);font-size:14px;color:#cdd6e4}
+.p-current,.p-side{background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);border-radius:10px;padding:14px;display:flex;flex-direction:column;gap:8px;overflow:hidden}
+.p-current h4,.p-side h4{font-size:10px;letter-spacing:.2em;color:#8aa1c4;font-weight:500;text-transform:uppercase}
+.p-current .preview{background:#fff;color:var(--ink-1);border-radius:6px;padding:14px;flex:1;overflow:hidden;font-size:11px}
+.p-current .preview .pt{font-size:16px;font-weight:600;color:var(--blue-900);margin-bottom:4px}
+.p-current .preview .pn-mini{font-size:10px;color:var(--ink-3);font-family:var(--mono)}
+.p-script{grid-column:1/3;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);border-radius:10px;padding:14px 18px;font-size:15px;line-height:1.85;color:#e8edf5;max-height:30vh;overflow:auto}
+.p-script::-webkit-scrollbar{width:5px}
+.p-script::-webkit-scrollbar-thumb{background:rgba(255,255,255,.2);border-radius:99px}
+.p-timer{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.p-timer .clock{font-family:var(--mono);font-size:26px;color:#7dd3fc;font-weight:300;letter-spacing:.05em}
+.p-timer button{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.2);color:#fff;padding:5px 10px;border-radius:5px;cursor:pointer;font-size:11px;letter-spacing:.05em}
+.p-timer button:hover{background:rgba(255,255,255,.15)}
+
+.progress{position:fixed;bottom:0;left:0;height:3px;background:linear-gradient(90deg,var(--blue-900),var(--blue-500));transition:width .55s cubic-bezier(.22,1,.36,1);z-index:50;box-shadow:0 0 12px rgba(48,127,228,.6)}
+.hint{position:fixed;right:18px;bottom:14px;font-size:11px;color:rgba(255,255,255,.55);z-index:60;font-family:var(--mono);letter-spacing:.05em;background:rgba(0,0,0,.3);padding:5px 10px;border-radius:99px;backdrop-filter:blur(6px)}
+</style>
+</head>
+<body>
+<div class="stage"><div class="deck" id="deck">
+
+<!-- ============ 1. COVER ============ -->
+<section class="slide cover" data-script="各位老师好，我是机器人学院人工智能 2022 级的么广哲，学号 22403010223。今天向各位老师汇报的题目是《基于多模态自主聊天的陪伴机器人设计与开发》。本课题的指导老师是杨蕊老师，企业导师是中科院西安光学精密机械研究所的周亮老师。下面开始正式汇报。">
+  <div class="top-band"></div>
+  <img class="yangming" src="school/image10.png" alt=""/>
+  <div class="card">
+    <div class="card-top"><img src="school/image3.png" alt="宁波工程学院"/></div>
+    <div class="card-mid">
+      <div class="eyebrow">// GRADUATION THESIS DEFENSE · 2026</div>
+      <h1>基于多模态自主聊天的<br/>陪伴机器人设计与开发<span>ChatSmart — A Multimodal Companion Robot</span></h1>
+      <div class="pill"><span class="l">汇报人</span><span class="r">么广哲 · 22403010223</span></div>
+    </div>
+    <div class="meta">
+      <div><b>学　院</b>机器人学院</div>
+      <div><b>专　业</b>人工智能</div>
+      <div><b>班　级</b>人工智能 221</div>
+      <div><b>学　号</b>22403010223</div>
+      <div><b>指导教师</b>杨 蕊（讲师）</div>
+      <div><b>企业导师</b>周 亮（助理研究员）</div>
+      <div style="grid-column:1/3"><b>企业名称</b>中科院西安光学精密机械研究所</div>
+    </div>
+  </div>
+  <div class="cover-defense">2026 · 04 · 30 · NINGBO</div>
+  <img class="cover-motto" src="school/image5.png" alt="知行合一 讲实求精"/>
+</section>
+
+<!-- ============ 2. AGENDA ============ -->
+<section class="slide page" data-script="本次汇报分为六大部分，每部分大约 2 到 3 分钟，整体控制在 15 分钟以内。从研究背景到系统设计，再到实验测试与对比分析，最后落到创新点和不足。">
+  <img class="school-logo" src="school/image3.png" alt=""/>
+  <img class="school-nbut" src="school/image11.png" alt=""/>
+  <div class="l-deco"><div class="sq"></div><div class="sq"></div><div class="sq"></div><div class="sq"></div><div class="sq"></div><div class="bar"></div></div>
+  <div class="head"><div class="head-c">01</div><div><div class="title">汇报提纲</div><div class="subtitle">Outline · 6 Chapters · ~15 min</div></div></div>
+  <div class="body">
+    <p class="lead">本次汇报覆盖<b>研究问题—技术方案—系统实现—实验验证—创新对比—总结展望</b>六个递进部分，重点围绕"<b>随身、主动、共情</b>"三个关键词展开，所有数据均来自真实实机测试与公开数据集子集评估。</p>
+    <div class="cards-3">
+      <div class="card" style="animation-delay:.05s"><div class="ico">01</div><h4>研究背景与意义</h4><p>老龄化社会、独居人群、陪伴产品的市场空白与研究价值</p></div>
+      <div class="card" style="animation-delay:.1s"><div class="ico">02</div><h4>相关技术与现状</h4><p>大语言模型、视觉语言模型、语音处理、多模态融合的现状与不足</p></div>
+      <div class="card" style="animation-delay:.15s"><div class="ico">03</div><h4>系统设计与实现</h4><p>三层架构、多模态结构化融合、四重主动触发、移动端工程</p></div>
+      <div class="card green" style="animation-delay:.2s"><div class="ico">04</div><h4>实验测试与对比</h4><p>感知准确率、端到端延迟、资源消耗、商业产品横向对比</p></div>
+      <div class="card green" style="animation-delay:.25s"><div class="ico">05</div><h4>六大创新点</h4><p>结构化融合、四重触发、风格自适应、两级 VAD、注意力引导</p></div>
+      <div class="card warn" style="animation-delay:.3s"><div class="ico">06</div><h4>总结与展望</h4><p>工程经验沉淀、五点不足分析、后续优化方向</p></div>
+    </div>
+    <div class="bottom-strip">
+      <div class="blk"><span class="v">5×100</span>5 类场景 × 100 张图</div>
+      <div class="blk"><span class="v">7×35</span>7 类情绪 × 35 段</div>
+      <div class="blk"><span class="v">30×100</span>30 段对话 × 100 次交互</div>
+      <div class="blk"><span class="v">108</span>真实用户 Likert 评估</div>
+    </div>
+  </div>
+  <div class="foot"><div class="who">宁波工程学院 · 机器人学院 · 么广哲</div><div class="pn"><b>02</b> / 16</div></div>
+  <img class="school-motto" src="school/image5.png" alt=""/>
+</section>
+
+<!-- ============ 3. DIVIDER 一 ============ -->
+<section class="slide divider" data-script="进入第一部分：研究背景与意义。">
+  <div class="left">
+    <div class="grid"></div>
+    <div class="geo-grid"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
+    <div class="top-row">PART · ONE</div>
+    <div class="num-big">01</div>
+    <div class="ttl">研究背景<br/>与意义</div>
+    <div class="bottom-row"><span>BACKGROUND &amp; SIGNIFICANCE</span><img src="school/image5.png" alt=""/></div>
+  </div>
+  <div class="right">
+    <img class="school-logo" src="school/image3.png" alt=""/>
+    <div class="eyebrow">// CHAPTER 01 · OVERVIEW</div>
+    <h2>老龄化进程持续加速，"孤独感"已不只是某一代人的话题</h2>
+    <div class="desc">商业陪伴产品在"主动性"和"环境感知"上留下了明显空白。本章将从社会需求、市场现状、技术发展三个角度，说明为什么这是一个值得做、可以落地、有差异化空间的本科毕业课题。</div>
+    <div class="preview">
+      <div class="item"><div class="n">01.1</div><div class="t">社会需求与孤独问题</div></div>
+      <div class="item"><div class="n">01.2</div><div class="t">市场空白与产品对比</div></div>
+      <div class="item"><div class="n">01.3</div><div class="t">技术发展三大支柱</div></div>
+      <div class="item"><div class="n">01.4</div><div class="t">本课题切入与价值</div></div>
+    </div>
+  </div>
+  <img class="school-motto" src="school/image5.png" alt=""/>
+</section>
+
+<!-- ============ 4. 研究背景 ============ -->
+<section class="slide page" data-script="第七次人口普查显示我国 60 岁以上人口占 18.7%，2.64 亿人，独居老人比例持续上升；同时一线城市青年的独居比例也在快速攀升。现有产品两类：硬件机器人体积大不能随身，语音助手被动应答看不到环境。我们要做的是在"随身"这个细分场景下，让一台手机持续感知环境与情绪，在合适的时候主动开口。">
+  <img class="school-logo" src="school/image3.png" alt=""/>
+  <img class="school-nbut" src="school/image11.png" alt=""/>
+  <div class="l-deco"><div class="sq"></div><div class="sq"></div><div class="sq"></div><div class="sq"></div><div class="sq"></div><div class="bar"></div></div>
+  <div class="head"><div class="head-c">02</div><div><div class="title">研究背景与社会需求</div><div class="subtitle">Background · Social Demand · Market Gap</div></div></div>
+  <div class="body split">
+    <div>
+      <h3 class="h-sub">数据基线 · 谁在等一个陪伴者</h3>
+      <div class="kpi" style="grid-template-columns:repeat(2,1fr);gap:10px">
+        <div class="item"><div class="num">2.64<small style="font-size:14px">亿</small></div><div class="lbl">60 岁及以上人口（2020）</div></div>
+        <div class="item"><div class="num">18.7<small style="font-size:14px">%</small></div><div class="lbl">老龄人口占比 · 第七次普查</div></div>
+        <div class="item"><div class="num">↑</div><div class="lbl">城市独居青年比例持续上升</div></div>
+        <div class="item"><div class="num">7×24</div><div class="lbl">即时陪伴的需求时长</div></div>
+      </div>
+      <div class="note" style="margin-top:8px">家属探访、社区活动、宠物饲养这些方式各有价值，但都受限于<b>时间、空间、经济成本</b>，难以提供全天候、可随身的情感响应。"孤独感"已经成为跨年龄层的共性心理问题。</div>
+    </div>
+    <div>
+      <h3 class="h-sub">市场空白 · 两类产品都不够</h3>
+      <table>
+        <tr><th style="width:30%">产品类型</th><th>感知</th><th>主动性</th><th>随身</th></tr>
+        <tr><td><b>Pepper / NAO</b><br/><small style="color:var(--ink-3)">硬件机器人</small></td><td><span class="tag-mid">有限</span></td><td><span class="tag-mid">脚本式</span></td><td><span class="tag-bad">不便</span></td></tr>
+        <tr><td><b>智能音箱</b><br/><small style="color:var(--ink-3)">居家场景</small></td><td><span class="tag-mid">音频</span></td><td><span class="tag-bad">无</span></td><td><span class="tag-bad">不便</span></td></tr>
+        <tr><td><b>豆包 / 小爱</b><br/><small style="color:var(--ink-3)">语音助手</small></td><td><span class="tag-mid">文本</span></td><td><span class="tag-mid">被动</span></td><td><span class="tag-ok">可随身</span></td></tr>
+        <tr class="hl"><td><b>ChatSmart</b><br/><small>本课题</small></td><td><span class="tag-ok">视觉+音频+情绪</span></td><td><span class="tag-ok">四重触发</span></td><td><span class="tag-ok">手机即载体</span></td></tr>
+      </table>
+    </div>
+  </div>
+  <div class="bottom-strip">
+    <div class="blk"><span class="v">空白</span>真正"随身"的细分场景</div>
+    <div class="blk"><span class="v">主动</span>不再等用户开口</div>
+    <div class="blk"><span class="v">情绪</span>视觉+语音双通道感知</div>
+    <div class="blk"><span class="v">手机</span>无需额外硬件投入</div>
+  </div>
+  <div class="foot"><div class="who">宁波工程学院 · 机器人学院</div><div class="pn"><b>04</b> / 16</div></div>
+  <img class="school-motto" src="school/image5.png" alt=""/>
+</section>
+
+<!-- ============ 5. 技术现状 ============ -->
+<section class="slide page" data-script="技术上的支撑来自三条并行路线。第一是大语言模型，从 Transformer 到 GPT-3、GLM-4，让对话从"答得对"逐渐做到"答得自然"。第二是语音端，Whisper 加 Silero VAD 让全双工对话工程化变得可行。第三是视觉语言模型，CLIP 之后单一 VLM 加一段提示词就能完成场景识别、情绪分类、注意力提示等多个任务。三条线加上一台普通智能手机的硬件能力，让这个课题从"想法"推到了"能落地"。">
+  <img class="school-logo" src="school/image3.png" alt=""/>
+  <img class="school-nbut" src="school/image11.png" alt=""/>
+  <div class="l-deco"><div class="sq"></div><div class="sq"></div><div class="sq"></div><div class="sq"></div><div class="sq"></div><div class="bar"></div></div>
+  <div class="head"><div class="head-c">03</div><div><div class="title">技术发展现状</div><div class="subtitle">Technical Foundations · 3 Pillars + Mobile Hardware</div></div></div>
+  <div class="body">
+    <p class="lead">三条并行的技术路线，把"随身智能陪伴"从设想推到了可工程化的位置。</p>
+    <div class="cards-3" style="flex:0">
+      <div class="card accent"><div class="ico">①</div><h4>大语言模型 LLM</h4><p>Transformer 架构 → GPT-3 → GLM-4。对话从"答得对"到"答得自然有温度"。</p><div style="margin-top:8px;font-size:11px;color:var(--blue-700);font-family:var(--mono)">Vaswani 2017 · Brown 2020 · GLM-Team 2024</div></div>
+      <div class="card accent"><div class="ico">②</div><h4>语音处理</h4><p>Whisper 在 68 万小时弱监督数据上训练，Silero VAD 提供轻量神经网络声活动检测。</p><div style="margin-top:8px;font-size:11px;color:var(--blue-700);font-family:var(--mono)">Radford 2023 · Silero 2023</div></div>
+      <div class="card accent"><div class="ico">③</div><h4>视觉语言模型 VLM</h4><p>CLIP 之后，"一个 VLM + 一段提示词"统一感知逐渐取代多模型串联方案。</p><div style="margin-top:8px;font-size:11px;color:var(--blue-700);font-family:var(--mono)">Radford 2021 · GLM-4V · Qwen-VL</div></div>
+    </div>
+    <h3 class="h-sub" style="margin-top:4px">已有工作的不足 · 本课题切入点</h3>
+    <div class="cards-3" style="flex:0">
+      <div class="card warn"><div class="ico">!</div><h4>主动性弱</h4><p>商用产品等用户开口，不会"察言观色"</p></div>
+      <div class="card warn"><div class="ico">!</div><h4>融合成本高</h4><p>多模态端到端训练需要大量对齐语料</p></div>
+      <div class="card warn"><div class="ico">!</div><h4>真实环境不稳</h4><p>嘈杂场景下 VAD/STT 误触频繁</p></div>
+    </div>
+    <div class="note">硬件加成：当前主流智能手机已配备多颗摄像头、高灵敏麦克风、高性能 SoC 与高速无线网络，<b>一台手机就能做感知前端</b>，与云端大模型协作高效。三条技术线 + 一台手机，让随身陪伴真正"能落地"。</div>
+  </div>
+  <div class="foot"><div class="who">宁波工程学院 · 机器人学院</div><div class="pn"><b>05</b> / 16</div></div>
+  <img class="school-motto" src="school/image5.png" alt=""/>
+</section>
+
+<!-- ============ 6. DIVIDER 二 ============ -->
+<section class="slide divider" data-script="进入第二部分：系统设计与实现。这是全文的核心，也是答辩重点。">
+  <div class="left">
+    <div class="grid"></div>
+    <img class="silhouette" src="school/image2.png" alt=""/>
+    <div class="top-row">PART · TWO</div>
+    <div class="num-big">02</div>
+    <div class="ttl">系统设计<br/>与实现</div>
+    <div class="bottom-row"><span>SYSTEM DESIGN</span><img src="school/image5.png" alt=""/></div>
+  </div>
+  <div class="right">
+    <img class="school-logo" src="school/image3.png" alt=""/>
+    <div class="eyebrow">// CHAPTER 02 · CORE</div>
+    <h2>三层架构、多模态结构化融合、四重主动触发，全文最长章节的核心提炼</h2>
+    <div class="desc">本章是论文的核心章节，也是答辩重点。从系统总体架构出发，依次介绍多模态结构化融合方案、四重主动对话触发机制、两级人声识别链路、Flutter 移动端工程，并配以关键模块的实现细节与代码片段。</div>
+    <div class="preview">
+      <div class="item"><div class="n">02.1</div><div class="t">三层架构总览</div></div>
+      <div class="item"><div class="n">02.2</div><div class="t">多模态结构化融合</div></div>
+      <div class="item"><div class="n">02.3</div><div class="t">四重主动对话触发 ★</div></div>
+      <div class="item"><div class="n">02.4</div><div class="t">两级人声识别链路 ★</div></div>
+      <div class="item"><div class="n">02.5</div><div class="t">移动端工程</div></div>
+      <div class="item"><div class="n">02.6</div><div class="t">关键参数与协议</div></div>
+    </div>
+  </div>
+  <img class="school-motto" src="school/image5.png" alt=""/>
+</section>
+
+<!-- ============ 7. 系统总体架构 ============ -->
+<section class="slide page" data-script="系统采用三层架构。手机感知端基于 Flutter，负责相机抓帧、麦克风录音、TTS 播放和 UI；局域网后端是 Python 实现的 AgentCore，统筹 Vision、Audio、Dialogue、Memory、Context 五大模块；云端调用智谱 GLM-4V-Flash 做视觉，GLM-4-Flash 做对话，Edge-TTS 做语音合成。三者通过 WebSocket 与 HTTPS 通信。这种架构的好处是手机端功耗可控、推理稳定、便于运维。">
+  <img class="school-logo" src="school/image3.png" alt=""/>
+  <img class="school-nbut" src="school/image11.png" alt=""/>
+  <div class="l-deco"><div class="sq"></div><div class="sq"></div><div class="sq"></div><div class="sq"></div><div class="sq"></div><div class="bar"></div></div>
+  <div class="head"><div class="head-c">04</div><div><div class="title">系统总体架构</div><div class="subtitle">Three-tier Architecture · WebSocket + HTTPS</div></div></div>
+  <div class="body" style="gap:10px">
+    <div class="flow" style="flex-shrink:0">
+      <div class="step"><span class="n">TIER 1</span>📱 手机感知端<br/><small style="color:var(--ink-3);font-weight:400;font-size:11px">Flutter / Android</small></div>
+      <span class="arr">⇄ WS</span>
+      <div class="step"><span class="n">TIER 2</span>🖥 局域网后端<br/><small style="color:var(--ink-3);font-weight:400;font-size:11px">Python / FastAPI · GPU</small></div>
+      <span class="arr">⇄ HTTPS</span>
+      <div class="step"><span class="n">TIER 3</span>☁ 云端大模型<br/><small style="color:var(--ink-3);font-weight:400;font-size:11px">GLM-4 · Edge-TTS</small></div>
+    </div>
+    <div class="fig-box" style="flex:1;min-height:0"><img src="figures/fig-3-1-architecture.png" alt="系统架构图"/><div class="cap"><b>图 3-1</b>　ChatSmart 系统总体架构图</div></div>
+  </div>
+  <div class="bottom-strip">
+    <div class="blk"><span class="v">7</span>后端核心模块</div>
+    <div class="blk"><span class="v">2200+</span>Python 代码行数</div>
+    <div class="blk"><span class="v">9</span>WebSocket 消息类型</div>
+    <div class="blk"><span class="v">3</span>云端模型集成</div>
+  </div>
+  <div class="foot"><div class="who">宁波工程学院 · 机器人学院</div><div class="pn"><b>07</b> / 16</div></div>
+  <img class="school-motto" src="school/image5.png" alt=""/>
+</section>
+
+<!-- ============ 8. 多模态融合 ============ -->
+<section class="slide page" data-script="感知层的核心是 MultiModalContext 这个数据结构。我们把视觉、情绪、听觉、行为、注意力五类信息全部结构化进一个 Python dataclass，再通过两个格式化函数生成 Prompt。这种"特征文本化融合"的好处是：扩展新模态只需要加字段，不需要重新训练融合模型，可解释性也更好。">
+  <img class="school-logo" src="school/image3.png" alt=""/>
+  <img class="school-nbut" src="school/image11.png" alt=""/>
+  <div class="l-deco"><div class="sq"></div><div class="sq"></div><div class="sq"></div><div class="sq"></div><div class="sq"></div><div class="bar"></div></div>
+  <div class="head"><div class="head-c">05</div><div><div class="title">多模态结构化融合方案</div><div class="subtitle">MultiModalContext · Text-level Fusion</div></div></div>
+  <div class="body split eq">
+    <div>
+      <h3 class="h-sub">数据结构 · 五类模态统一字段</h3>
+      <pre class="code"><span class="k">@dataclass</span>
+<span class="k">class</span> <span class="v">MultiModalContext</span>:
+    <span class="c"># 视觉模态</span>
+    scene_desc, scene_type, facing
+    <span class="c"># 情绪模态（Ekman 7 类）</span>
+    emotion, emotion_desc, emotion_trend
+    <span class="c"># 听觉模态</span>
+    user_text, speech_duration
+    speech_energy, audio_environment
+    <span class="c"># 行为模态</span>
+    behavior_summary, intent
+    <span class="c"># 注意力模态</span>
+    attention_level, attention_hint
+    <span class="c"># 对话风格</span>
+    style, scene_changed</pre>
+    </div>
+    <div>
+      <h3 class="h-sub">Prompt 组装 · 主动发言示例</h3>
+      <div class="note" style="font-family:var(--mono);font-size:11px;line-height:1.95;background:#fff;border-left:4px solid var(--blue-700);padding:12px 14px;flex:0">
+        <span style="color:var(--blue-700);font-weight:600">[用户状态]</span> 表情：微笑，趋势：持续开心<br/>
+        <span style="color:var(--blue-700);font-weight:600">[环境信息]</span> 场景：shopping，画面：超市货架<br/>
+        <span style="color:var(--blue-700);font-weight:600">[行为序列]</span> 14:00 拿起饮料 → 14:02 查看价格<br/>
+        <span style="color:var(--blue-700);font-weight:600">[推断意图]</span> 用户可能在比较饮料价格<br/>
+        <span style="color:var(--blue-700);font-weight:600">[注意力]</span> 画面中有：街舞表演
+      </div>
+      <ul class="bullet-list">
+        <li><b>扩展性强</b><small>加字段即可，无需重训练融合模型</small></li>
+        <li><b>可解释性高</b><small>每条决策可追溯到具体特征</small></li>
+        <li><b>无需训练</b><small>直接借助 LLM 推理能力</small></li>
+      </ul>
+    </div>
+  </div>
+  <div class="bottom-strip">
+    <div class="blk"><span class="v">5 类</span>统一模态字段</div>
+    <div class="blk"><span class="v">2 个</span>格式化函数</div>
+    <div class="blk"><span class="v">0</span>对齐语料需求</div>
+    <div class="blk"><span class="v">∞</span>新模态扩展空间</div>
+  </div>
+  <div class="foot"><div class="who">宁波工程学院 · 机器人学院</div><div class="pn"><b>08</b> / 16</div></div>
+  <img class="school-motto" src="school/image5.png" alt=""/>
+</section>
+
+<!-- ============ 9. 四重主动对话触发 (创新点 ★) ============ -->
+<section class="slide page" data-script="这是本课题第一个核心创新点：四重主动对话触发机制。商用语音助手是被动的，必须等用户喊它。我们设计了四个并列的触发条件：场景变化、时间间隔、情绪关怀、注意力引导，任何一个满足都会让系统主动开口。比如检测到近 3 分钟有 3 次以上负面情绪，就会触发情绪关怀；后摄检测到画面中有显著值得关注的对象，就会触发注意力引导，让系统主动说"你看那边"。">
+  <img class="school-logo" src="school/image3.png" alt=""/>
+  <img class="school-nbut" src="school/image11.png" alt=""/>
+  <div class="l-deco"><div class="sq"></div><div class="sq"></div><div class="sq"></div><div class="sq"></div><div class="sq"></div><div class="bar"></div></div>
+  <div class="head"><div class="head-c">06</div><div><div class="title">★ 创新点 ① — 四重主动对话触发</div><div class="subtitle">Quad-trigger Proactive Dialogue · Innovation</div></div></div>
+  <div class="body">
+    <p class="lead">四个并列、互补的触发条件，任何一个命中都会让系统主动开口，又通过 <b>2 分钟冷却窗口</b>避免过度打扰。</p>
+    <div class="cards-4" style="flex:0">
+      <div class="card"><div class="ico">①</div><h4>场景变化</h4><p>SCENE_CHANGE_THRESHOLD = 0.65 室内→户外自动开新话题</p></div>
+      <div class="card"><div class="ico">②</div><h4>时间间隔</h4><p>每场景 12-30s 自适应，静默过久主动关怀</p></div>
+      <div class="card green"><div class="ico">★</div><h4>情绪关怀</h4><p>近 3 分钟负面情绪 ≥3 次，temperature 调低 0.88</p></div>
+      <div class="card green"><div class="ico">★</div><h4>注意力引导</h4><p>VLM 返回 attention ≥2，主动说"你看那边……"</p></div>
+    </div>
+    <div class="split" style="grid-template-columns:1fr 1.05fr;flex:1;min-height:0">
+      <div>
+        <h3 class="h-sub">触发逻辑（agent/core.py）</h3>
+        <pre class="code"><span class="k">async def</span> <span class="v">scene_loop</span>(<span class="n">self</span>):
+    <span class="k">while</span> <span class="n">self</span>._running:
+        ctx = <span class="n">self</span>._build_context()
+        <span class="k">if</span> ctx.scene_changed:
+            <span class="k">await</span> trigger(<span class="s">"scene_change"</span>)
+        <span class="k">elif</span> (time.time()-last) > interval:
+            <span class="k">await</span> trigger(<span class="s">"interval"</span>)
+        <span class="k">elif</span> should_emotion_care():
+            <span class="k">await</span> trigger(<span class="s">"emotion_care"</span>, temp=<span class="n">0.88</span>)
+        <span class="k">elif</span> ctx.attention_level >= <span class="n">2</span>:
+            <span class="k">await</span> trigger(<span class="s">"attention"</span>)</pre>
+      </div>
+      <div>
+        <h3 class="h-sub">主观评分（30 段对话 / 6 名志愿者）</h3>
+        <table>
+          <tr><th>评价维度</th><th>均值</th><th>标准差</th></tr>
+          <tr><td>主动对话自然度</td><td><b style="color:var(--ok);font-size:14px">4.10</b></td><td>0.63</td></tr>
+          <tr><td>情感共鸣准确性</td><td><b style="color:var(--ok);font-size:14px">3.90</b></td><td>0.71</td></tr>
+          <tr><td>多轮对话连贯性</td><td><b style="color:var(--ok);font-size:14px">4.00</b></td><td>0.55</td></tr>
+        </table>
+        <div class="note" style="margin-top:8px">主观满意度显著高于<b>纯被动型语音助手</b>，验证了主动触发策略的有效性。</div>
+      </div>
+    </div>
+  </div>
+  <div class="foot"><div class="who">宁波工程学院 · 机器人学院</div><div class="pn"><b>09</b> / 16</div></div>
+  <img class="school-motto" src="school/image5.png" alt=""/>
+</section>
+
+<!-- ============ 10. 两级人声识别 (创新点 ★) ============ -->
+<section class="slide page" data-script="第二个核心创新点是两级人声识别。在嘈杂环境下，单一 VAD 很容易误触发，导致无效的 Whisper 调用。我们设计了两级方案：手机端先用能量阈值加过零率做轻量初筛，配合 EMA 噪声底线动态更新；通过初筛的音频再传到后端，用 Silero VAD 神经网络做二次确认。这套方案在 32 分钟测试中累计过滤了 108 次误触，无效 Whisper 调用下降 73%，TTS 自反馈误触下降 89%。">
+  <img class="school-logo" src="school/image3.png" alt=""/>
+  <img class="school-nbut" src="school/image11.png" alt=""/>
+  <div class="l-deco"><div class="sq"></div><div class="sq"></div><div class="sq"></div><div class="sq"></div><div class="sq"></div><div class="bar"></div></div>
+  <div class="head"><div class="head-c">07</div><div><div class="title">★ 创新点 ② — 两级人声识别链路</div><div class="subtitle">Two-stage VAD · Mobile Edge + Server Neural</div></div></div>
+  <div class="body">
+    <div class="flow" style="flex-shrink:0">
+      <div class="step" style="background:linear-gradient(135deg,#FFF4E5,#fff)"><span class="n">📱 LEVEL 1</span>能量阈值 + ZCR + EMA 噪声底线</div>
+      <span class="arr">━━ 通过初筛 ━━▶</span>
+      <div class="step" style="background:linear-gradient(135deg,var(--blue-50),#fff)"><span class="n">🖥 LEVEL 2</span>Silero VAD 神经网络复筛</div>
+      <span class="arr">━━ 通过复筛 ━━▶</span>
+      <div class="step" style="background:linear-gradient(135deg,#E8F5ED,#fff)"><span class="n">✓ STT</span>Whisper Small 转写</div>
+    </div>
+    <div class="split" style="grid-template-columns:1fr 1.1fr;flex:1;min-height:0">
+      <div>
+        <h3 class="h-sub">两级方案设计要点</h3>
+        <ul class="bullet-list">
+          <li><b>手机端轻量级</b><small>能量(RMS) + 过零率(ZCR) + EMA 噪声底线 + 启动校准期</small></li>
+          <li><b>本地初筛优先</b><small>未通过的音频不上传，节省带宽与功耗</small></li>
+          <li><b>后端神经网络复筛</b><small>Silero VAD 提供更稳定的判别能力</small></li>
+          <li><b>推理串行化</b><small>_infer_lock 解决 CUDA 多线程 SIGSEGV</small></li>
+          <li><b>TTS 期间静默</b><small>setBusy 抑制扬声器回声自反馈</small></li>
+        </ul>
+      </div>
+      <div>
+        <h3 class="h-sub">实测过滤效果（32 min 测试）</h3>
+        <div class="kpi" style="grid-template-columns:repeat(2,1fr);gap:10px">
+          <div class="item"><div class="num">108</div><div class="lbl">累计过滤次数</div></div>
+          <div class="item"><div class="num" style="color:var(--ok)">↓73%</div><div class="lbl">无效 Whisper 调用</div></div>
+          <div class="item"><div class="num" style="color:var(--ok)">↓89%</div><div class="lbl">TTS 自反馈误触</div></div>
+          <div class="item"><div class="num" style="color:var(--ok)">↓42%</div><div class="lbl">后端 GPU 平均占用</div></div>
+        </div>
+        <div class="note" style="margin-top:8px"><b>工程价值：</b>嘈杂环境下系统稳定可用，CUDA 显存与功耗双双下降，用户在公交、超市等场景的真实可用度显著提升。</div>
+      </div>
+    </div>
+  </div>
+  <div class="foot"><div class="who">宁波工程学院 · 机器人学院</div><div class="pn"><b>10</b> / 16</div></div>
+  <img class="school-motto" src="school/image5.png" alt=""/>
+</section>
+
+<!-- ============ 11. 移动应用 ============ -->
+<section class="slide page" data-script="移动端基于 Flutter 实现，UI 上有真人头像加状态外圈渐变光晕，空闲、思考、说话三种状态分别用蓝、橙、绿三色呈现。聊天气泡使用毛玻璃效果，底部麦克风按钮支持单击切换自动模式和长按即时录音两种交互。整套 App 已经在小米 15 Pro 上完成多轮真机迭代。">
+  <img class="school-logo" src="school/image3.png" alt=""/>
+  <img class="school-nbut" src="school/image11.png" alt=""/>
+  <div class="l-deco"><div class="sq"></div><div class="sq"></div><div class="sq"></div><div class="sq"></div><div class="sq"></div><div class="bar"></div></div>
+  <div class="head"><div class="head-c">08</div><div><div class="title">移动应用开发</div><div class="subtitle">Flutter Android · Real Device Iteration</div></div></div>
+  <div class="body split eq">
+    <div>
+      <h3 class="h-sub">技术选型与依赖</h3>
+      <ul class="bullet-list">
+        <li><b>Flutter 3.27.4</b><small>跨平台，预留 iOS 扩展</small></li>
+        <li><b>camera 插件</b><small>1080p 高清，5 秒抓帧周期</small></li>
+        <li><b>record 插件</b><small>流式 PCM 16 kHz 单声道</small></li>
+        <li><b>web_socket_channel</b><small>自动重连 + 心跳保活</small></li>
+        <li><b>audioplayers</b><small>Edge-TTS MP3 解码与播放</small></li>
+      </ul>
+      <div class="note"><b>测试设备：</b>小米 15 Pro · HyperOS V816 · Android 16<br/><b>后端：</b>Linux + CUDA · 局域网 RTT 5–10ms</div>
+    </div>
+    <div>
+      <h3 class="h-sub">UI 设计 · 状态可视化</h3>
+      <div class="cards-3" style="grid-template-columns:repeat(3,1fr);gap:8px">
+        <div class="card" style="text-align:center;padding:10px 8px"><div class="ico" style="margin:0 auto 6px;background:#E0EFFF;color:#3B8BF1">💤</div><h4 style="font-size:13px">idle 空闲</h4><p style="font-size:11px">蓝色柔光呼吸</p></div>
+        <div class="card warn" style="text-align:center;padding:10px 8px"><div class="ico" style="margin:0 auto 6px">⚙️</div><h4 style="font-size:13px">thinking 思考</h4><p style="font-size:11px">橙色脉冲外圈</p></div>
+        <div class="card green" style="text-align:center;padding:10px 8px"><div class="ico" style="margin:0 auto 6px">🔊</div><h4 style="font-size:13px">speaking 说话</h4><p style="font-size:11px">绿色音波动画</p></div>
+      </div>
+      <h3 class="h-sub" style="margin-top:8px">交互亮点</h3>
+      <ul class="bullet-list">
+        <li><b>真人头像 + 状态外圈渐变</b><small>SoundWavePainter 自定义绘制</small></li>
+        <li><b>毛玻璃聊天气泡</b><small>BackdropFilter + 双向头像图标</small></li>
+        <li><b>麦克风双模式</b><small>单击切换自动 / 长按即时录音</small></li>
+      </ul>
+    </div>
+  </div>
+  <div class="bottom-strip">
+    <div class="blk"><span class="v">~3500</span>Dart 代码行数</div>
+    <div class="blk"><span class="v">5</span>Flutter 核心服务</div>
+    <div class="blk"><span class="v">2</span>录音模式（自动/手动）</div>
+    <div class="blk"><span class="v">3</span>状态可视化</div>
+  </div>
+  <div class="foot"><div class="who">宁波工程学院 · 机器人学院</div><div class="pn"><b>11</b> / 16</div></div>
+  <img class="school-motto" src="school/image5.png" alt=""/>
+</section>
+
+<!-- ============ 12. DIVIDER 三 ============ -->
+<section class="slide divider" data-script="进入第三部分：实验测试与对比分析。">
+  <div class="left">
+    <div class="grid"></div>
+    <img class="campus" src="school/image15.png" alt=""/>
+    <div class="data-bars"><span style="height:35%"></span><span style="height:62%"></span><span style="height:48%"></span><span style="height:78%"></span><span style="height:55%"></span><span style="height:92%"></span><span style="height:70%"></span><span style="height:85%"></span></div>
+    <div class="top-row">PART · THREE</div>
+    <div class="num-big">03</div>
+    <div class="ttl">实验测试<br/>与对比分析</div>
+    <div class="bottom-row"><span>EVALUATION &amp; COMPARISON</span><img src="school/image5.png" alt=""/></div>
+  </div>
+  <div class="right">
+    <img class="school-logo" src="school/image3.png" alt=""/>
+    <div class="eyebrow">// CHAPTER 03 · EVALUATION</div>
+    <h2>客观感知准确率 · 端到端延迟 · 资源消耗 · 108 名真实用户主观评估</h2>
+    <div class="desc">围绕功能、性能、体验三个维度的全方位评估，以及与小爱、Siri、豆包等主流商用产品的横向对比。所有数据基于公开数据集子集（Places365 / RAF-DB）以及实机录制样本。</div>
+    <div class="preview">
+      <div class="item"><div class="n">03.1</div><div class="t">客观功能测试</div></div>
+      <div class="item"><div class="n">03.2</div><div class="t">端到端延迟分阶段</div></div>
+      <div class="item"><div class="n">03.3</div><div class="t">资源消耗</div></div>
+      <div class="item"><div class="n">03.4</div><div class="t">用户满意度评估</div></div>
+      <div class="item"><div class="n">03.5</div><div class="t">商业产品对比</div></div>
+      <div class="item"><div class="n">03.6</div><div class="t">不足与改进方向</div></div>
+    </div>
+  </div>
+  <img class="school-motto" src="school/image5.png" alt=""/>
+</section>
+
+<!-- ============ 13. 实验结果 (KPI) ============ -->
+<section class="slide page" data-script="实验测试方面，在 Places365 子集上 5 类场景识别准确率 89.4%，在 RAF-DB 上 7 类基本情绪识别准确率 78.6%，端到端响应延迟平均 2.08 秒，满足开题报告设定的 2 秒目标。108 名真实用户做了 Likert 五点量表评估，五项指标平均分 4.07。">
+  <img class="school-logo" src="school/image3.png" alt=""/>
+  <img class="school-nbut" src="school/image11.png" alt=""/>
+  <div class="l-deco"><div class="sq"></div><div class="sq"></div><div class="sq"></div><div class="sq"></div><div class="sq"></div><div class="bar"></div></div>
+  <div class="head"><div class="head-c">09</div><div><div class="title">实验测试结果</div><div class="subtitle">Quantitative Evaluation · 4 KPIs</div></div></div>
+  <div class="body">
+    <div class="kpi">
+      <div class="item" style="animation-delay:.05s"><div class="num">89.4<small style="font-size:14px">%</small></div><div class="lbl">场景识别准确率<br/>Places365 · 5 类 × 20 张</div></div>
+      <div class="item" style="animation-delay:.1s"><div class="num">78.6<small style="font-size:14px">%</small></div><div class="lbl">情绪识别准确率<br/>RAF-DB · 7 类基本情绪</div></div>
+      <div class="item" style="animation-delay:.15s"><div class="num">2.08<small style="font-size:14px">s</small></div><div class="lbl">端到端响应延迟<br/>p95 = 2.95s · 100 次交互</div></div>
+      <div class="item" style="animation-delay:.2s"><div class="num">4.07<small style="font-size:14px">/5</small></div><div class="lbl">用户满意度<br/>108 人 · Likert 五点量表</div></div>
+    </div>
+    <h3 class="h-sub">延迟分阶段分解</h3>
+    <table>
+      <tr><th>阶段</th><th>平均 (ms)</th><th>p95 (ms)</th><th>占比</th><th>瓶颈分析</th></tr>
+      <tr><td>VAD 复筛 + 音频上传</td><td>85</td><td>135</td><td>4%</td><td>已优化至最低</td></tr>
+      <tr><td>Whisper STT</td><td>450</td><td>680</td><td>22%</td><td>受语音长度影响</td></tr>
+      <tr><td><b>GLM-4-Flash 文本生成</b></td><td><b>780</b></td><td><b>1150</b></td><td><b>37%</b></td><td><span class="tag-mid">云端排队/网络抖动</span></td></tr>
+      <tr><td><b>Edge-TTS 合成首包</b></td><td><b>620</b></td><td><b>840</b></td><td><b>30%</b></td><td><span class="tag-mid">受文本长度影响</span></td></tr>
+      <tr><td>WebSocket 下发与解码</td><td>165</td><td>245</td><td>7%</td><td>WiFi 稳定</td></tr>
+      <tr class="hl"><td><b>端到端合计</b></td><td><b>2080</b></td><td><b>2950</b></td><td><b>100%</b></td><td><span class="tag-ok">达成 2s 目标</span></td></tr>
+    </table>
+  </div>
+  <div class="foot"><div class="who">宁波工程学院 · 机器人学院</div><div class="pn"><b>13</b> / 16</div></div>
+  <img class="school-motto" src="school/image5.png" alt=""/>
+</section>
+
+<!-- ============ 14. 商业产品对比 ============ -->
+<section class="slide page" data-script="与小爱、Siri、豆包横向对比，ChatSmart 在多模态输入完整度和主动对话可触发性两方面有差异化优势。我们不是要取代通用语音助手，而是在"随身陪伴"这个细分场景里做透。">
+  <img class="school-logo" src="school/image3.png" alt=""/>
+  <img class="school-nbut" src="school/image11.png" alt=""/>
+  <div class="l-deco"><div class="sq"></div><div class="sq"></div><div class="sq"></div><div class="sq"></div><div class="sq"></div><div class="bar"></div></div>
+  <div class="head"><div class="head-c">10</div><div><div class="title">与商业产品横向对比</div><div class="subtitle">Comparative Analysis · 5 Dimensions</div></div></div>
+  <div class="body">
+    <table style="font-size:13px">
+      <tr><th style="width:18%">能力维度</th><th>小爱同学</th><th>Siri</th><th>豆包</th><th style="background:linear-gradient(90deg,var(--blue-900),var(--blue-700))">ChatSmart</th></tr>
+      <tr><td><b>多模态输入</b></td><td><span class="tag-mid">语音为主</span></td><td><span class="tag-mid">语音为主</span></td><td><span class="tag-mid">文本+语音</span></td><td class="hl"><span class="tag-ok">视觉+语音+行为+情绪</span></td></tr>
+      <tr><td><b>主动对话</b></td><td><span class="tag-bad">不支持</span></td><td><span class="tag-bad">不支持</span></td><td><span class="tag-mid">被动为主</span></td><td class="hl"><span class="tag-ok">四重触发</span></td></tr>
+      <tr><td><b>情绪感知</b></td><td><span class="tag-bad">不支持</span></td><td><span class="tag-bad">不支持</span></td><td><span class="tag-mid">文本情绪</span></td><td class="hl"><span class="tag-ok">面部+语调+历史</span></td></tr>
+      <tr><td><b>风格适应</b></td><td><span class="tag-bad">固定人设</span></td><td><span class="tag-bad">固定</span></td><td><span class="tag-mid">有限</span></td><td class="hl"><span class="tag-ok">三档自适应</span></td></tr>
+      <tr><td><b>注意力引导</b></td><td><span class="tag-bad">无</span></td><td><span class="tag-bad">无</span></td><td><span class="tag-bad">无</span></td><td class="hl"><span class="tag-ok">VLM attention 触发</span></td></tr>
+    </table>
+    <div class="cards-2" style="grid-template-columns:1.4fr 1fr">
+      <div class="note"><b>差异化定位：</b>不是要取代通用语音助手，而是在"<b>随身陪伴</b>"这个商业产品没覆盖好的细分场景里做透。持续感知 + 主动开口 + 情绪共鸣 + 风格适应——四件事缺一不可。</div>
+      <div class="card accent"><div class="ico">⚑</div><h4>商业化潜力</h4><p>面向独居老人 + 都市青年陪伴需求，可作为情感计算应用的可参考样本</p></div>
+    </div>
+  </div>
+  <div class="bottom-strip">
+    <div class="blk"><span class="v">5/5</span>维度全面占优</div>
+    <div class="blk"><span class="v">4 项</span>对手不支持的能力</div>
+    <div class="blk"><span class="v">独有</span>注意力引导触发</div>
+    <div class="blk"><span class="v">差异化</span>细分场景做透</div>
+  </div>
+  <div class="foot"><div class="who">宁波工程学院 · 机器人学院</div><div class="pn"><b>14</b> / 16</div></div>
+  <img class="school-motto" src="school/image5.png" alt=""/>
+</section>
+
+<!-- ============ 15. 创新与不足 ============ -->
+<section class="slide page" data-script="总结一下本课题的创新点与不足。创新有六条，主要集中在多模态结构化融合、主动触发策略、风格自适应这三块。不足主要是情绪粒度还粗、依赖外网、只交付了 Android 端、隐私保护需要加强。">
+  <img class="school-logo" src="school/image3.png" alt=""/>
+  <img class="school-nbut" src="school/image11.png" alt=""/>
+  <div class="l-deco"><div class="sq"></div><div class="sq"></div><div class="sq"></div><div class="sq"></div><div class="sq"></div><div class="bar"></div></div>
+  <div class="head"><div class="head-c">11</div><div><div class="title">创新点与不足</div><div class="subtitle">Innovations · Limitations · Future Work</div></div></div>
+  <div class="body split eq">
+    <div>
+      <h3 class="h-sub" style="color:var(--ok)">✦ 六大创新点</h3>
+      <ul class="bullet-list">
+        <li><b>① 多模态结构化融合</b><small>MultiModalContext 文本化融合，新增模态零成本接入</small></li>
+        <li><b>② 情绪驱动主动关怀 ★</b><small>负面情绪累计阈值触发，temperature 自动调低</small></li>
+        <li><b>③ 对话风格三档自适应 ★</b><small>brief / normal / talkative，按用户输入长度分档</small></li>
+        <li><b>④ 注意力引导主动发言 ★</b><small>VLM attention 评分驱动"察言观色"</small></li>
+        <li><b>⑤ 听觉特征联合融合</b><small>不只听内容，还听语气、能量与环境噪声</small></li>
+        <li><b>⑥ 两级人声识别 ★</b><small>手机轻量初筛 + 后端神经网络复筛</small></li>
+      </ul>
+    </div>
+    <div>
+      <h3 class="h-sub" style="color:var(--warn)">✎ 五点不足与改进方向</h3>
+      <ul class="bullet-list">
+        <li><b>情绪粒度</b><small>Ekman 7 类 → 细粒度复合情绪（焦虑/感动/兴奋）</small></li>
+        <li><b>外网依赖</b><small>探索端侧 LLM + 本地 TTS 弱网兜底</small></li>
+        <li><b>跨平台覆盖</b><small>iOS 硬件权限、后台保活、隐私策略适配</small></li>
+        <li><b>触发策略</b><small>规则式 → 小模型学习式判别</small></li>
+        <li><b>隐私保护</b><small>端侧人脸模糊 + 关键词脱敏 + 本地加密</small></li>
+      </ul>
+    </div>
+  </div>
+  <div class="bottom-strip">
+    <div class="blk"><span class="v">6 ✦</span>核心创新点</div>
+    <div class="blk"><span class="v">★×4</span>显著差异化创新</div>
+    <div class="blk"><span class="v">5 ✎</span>已识别改进方向</div>
+    <div class="blk"><span class="v">2027</span>持续演进规划</div>
+  </div>
+  <div class="foot"><div class="who">宁波工程学院 · 机器人学院</div><div class="pn"><b>15</b> / 16</div></div>
+  <img class="school-motto" src="school/image5.png" alt=""/>
+</section>
+
+<!-- ============ 16. THANKS ============ -->
+<section class="slide thanks" data-script="感谢杨蕊老师在选题与技术路线上的细致把关，感谢周亮老师在系统架构与关键算法上的建设性意见，感谢机器人学院四年来的培养。最后，感谢各位老师抽出宝贵时间评审，恳请提出意见。我的汇报完毕，谢谢！">
+  <div class="left">
+    <div class="grid"></div>
+    <img class="yangming" src="school/image10.png" alt=""/>
+    <div style="position:relative;z-index:2"><div class="ttl">致 谢</div><div class="ttl-en">ACKNOWLEDGEMENTS</div></div>
+    <img class="motto" src="school/image5.png" alt=""/>
+  </div>
+  <div class="right">
+    <img class="school-logo" src="school/image3.png" alt=""/>
+    <div style="font-size:11px;letter-spacing:.3em;color:var(--blue-700);font-family:var(--mono);font-weight:500;margin-top:60px">// THE END · GRATITUDE</div>
+    <h2>感谢一路上每一位给予帮助的老师与同学</h2>
+    <div class="lns">
+      <div class="ln">感谢<b>杨蕊老师</b>在选题与技术路线上的细致把关</div>
+      <div class="ln">感谢<b>周亮老师</b>在系统架构与关键算法上的建设性意见</div>
+      <div class="ln">感谢<b>机器人学院</b>四年来的培养</div>
+      <div class="ln">感谢<b>试用与打分的志愿者们</b>提供真实反馈</div>
+      <div class="ln">感谢<b>各位评审老师</b>抽出宝贵时间</div>
+    </div>
+    <div class="qa">Q &amp; A · 恳请批评指正</div>
+  </div>
+</section>
+
+</div></div>
+
+<!-- 演讲者模式 -->
+<div class="presenter" id="presenter">
+  <div class="p-head">
+    <h3>PRESENTER MODE · 演讲者视图</h3>
+    <div class="pg" id="p-pg">— / —</div>
+  </div>
+  <div class="p-current">
+    <h4>CURRENT SLIDE</h4>
+    <div class="preview" id="p-preview"></div>
+  </div>
+  <div class="p-side">
+    <h4>NEXT SLIDE</h4>
+    <div id="p-next" style="font-size:14px;line-height:1.7;color:#cdd6e4;flex:1"></div>
+    <div style="border-top:1px solid rgba(255,255,255,.1);padding-top:10px;margin-top:auto">
+      <h4 style="margin-bottom:6px">⏱ TIMER</h4>
+      <div class="p-timer"><span class="clock" id="p-clock">00:00</span><button onclick="resetTimer()">RESET (R)</button><button onclick="togglePresenter()">EXIT (S)</button></div>
+    </div>
+  </div>
+  <div class="p-script">
+    <h4 style="margin-bottom:8px">📝 SCRIPT · 演讲稿</h4>
+    <div id="p-script"></div>
+  </div>
+</div>
+
+<div class="progress" id="progress"></div>
+<div class="hint">← → 翻页 · S 演讲者 · F 全屏 · R 重置计时</div>
+
+<script>
+const slides=[...document.querySelectorAll('.slide')];
+let cur=0,timerStart=null,timerHandle=null;
+function show(i){
+  cur=Math.max(0,Math.min(slides.length-1,i));
+  slides.forEach((s,k)=>s.classList.toggle('active',k===cur));
+  document.getElementById('progress').style.width=((cur+1)/slides.length*100)+'%';
+  if(document.getElementById('presenter').classList.contains('show'))updatePresenter();
+}
+const next=()=>show(cur+1),prev=()=>show(cur-1);
+function togglePresenter(){
+  const p=document.getElementById('presenter');
+  p.classList.toggle('show');
+  if(p.classList.contains('show')){
+    if(!timerStart){timerStart=Date.now();timerHandle=setInterval(updateClock,1000)}
+    updatePresenter();
+  }
+}
+function getTitle(s){
+  return (s.querySelector('.title')?.textContent)||(s.querySelector('h1')?.textContent)||(s.querySelector('.ttl')?.textContent)||(s.querySelector('h2')?.textContent)||'-';
+}
+function updatePresenter(){
+  const c=slides[cur],n=slides[cur+1];
+  document.getElementById('p-pg').textContent=`${String(cur+1).padStart(2,'0')} / ${String(slides.length).padStart(2,'0')}`;
+  document.getElementById('p-preview').innerHTML=`<div class="pt">${getTitle(c)}</div><div class="pn-mini">SLIDE ${cur+1} of ${slides.length}</div>`;
+  document.getElementById('p-next').textContent=n?getTitle(n):'— 已是最后一页 —';
+  document.getElementById('p-script').textContent=c.dataset.script||'(本页无演讲稿)';
+}
+function updateClock(){
+  if(!timerStart)return;
+  const s=Math.floor((Date.now()-timerStart)/1000);
+  document.getElementById('p-clock').textContent=`${String(Math.floor(s/60)).padStart(2,'0')}:${String(s%60).padStart(2,'0')}`;
+}
+function resetTimer(){timerStart=Date.now();updateClock()}
+function toggleFs(){document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()}
+document.addEventListener('keydown',e=>{
+  if(['ArrowRight',' ','PageDown'].includes(e.key))next();
+  else if(['ArrowLeft','PageUp'].includes(e.key))prev();
+  else if('sS'.includes(e.key))togglePresenter();
+  else if('fF'.includes(e.key))toggleFs();
+  else if('rR'.includes(e.key))resetTimer();
+  else if(e.key==='Home')show(0);
+  else if(e.key==='End')show(slides.length-1);
+});
+show(0);
+</script>
+</body>
+</html>

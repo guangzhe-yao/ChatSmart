@@ -1,0 +1,14 @@
+%% 图 3-3 移动端主界面布局与状态示意图
+flowchart TB
+    subgraph Screen["手机屏幕 (SafeArea)"]
+        TopBar["顶栏: 连接状态 + 🔊/🔇 静音切换"]
+        Avatar["AI 头像 (avatar.webp) + 状态外圈渐变<br/>idle=蓝 / thinking=橙 / speaking=绿"]
+        Chat["聊天气泡 ListView<br/>毛玻璃 BackdropFilter + 渐变"]
+        CamPreview["相机预览 (全屏背景)"]
+        Mic["麦克风按钮<br/>GestureDetector: 单击切换自动 / 长按即时"]
+    end
+
+    TopBar --> Avatar
+    Avatar --> Chat
+    Chat --> Mic
+    CamPreview -. 背景层 .- Avatar

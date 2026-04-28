@@ -1,0 +1,202 @@
+[
+  {
+    "id": 1,
+    "first_cited_at": "1.1.1",
+    "title": "第七次全国人口普查公报（第五号）——人口年龄构成情况",
+    "authors": ["国务院第七次全国人口普查领导小组办公室", "国家统计局"],
+    "year": 2021,
+    "source": "国家统计局官网",
+    "doi_or_url": "https://www.stats.gov.cn/sj/tjgb/rkpcgb/qgrkpcgb/202302/t20230206_1902005.html",
+    "status": "verified"
+  },
+  {
+    "id": 2,
+    "first_cited_at": "1.1.1",
+    "title": "A mass-produced sociable humanoid robot: Pepper — the first machine of its kind",
+    "authors": ["Pandey A K", "Gelin R"],
+    "year": 2018,
+    "source": "IEEE Robotics & Automation Magazine, 25(3): 40-48",
+    "doi_or_url": "https://ieeexplore.ieee.org/document/8409927",
+    "status": "verified"
+  },
+  {
+    "id": 3,
+    "first_cited_at": "1.1.1",
+    "title": "Mechatronic design of NAO humanoid",
+    "authors": ["Gouaillier D", "Hugel V", "Blazevic P", "et al."],
+    "year": 2009,
+    "source": "IEEE International Conference on Robotics and Automation (ICRA), 769-774",
+    "doi_or_url": "https://ieeexplore.ieee.org/document/5152516",
+    "status": "verified"
+  },
+  {
+    "id": 4,
+    "first_cited_at": "1.1.2",
+    "title": "Attention is all you need",
+    "authors": ["Vaswani A", "Shazeer N", "Parmar N", "et al."],
+    "year": 2017,
+    "source": "Advances in Neural Information Processing Systems (NeurIPS), 5998-6008",
+    "doi_or_url": "https://arxiv.org/abs/1706.03762",
+    "status": "verified"
+  },
+  {
+    "id": 5,
+    "first_cited_at": "1.1.2",
+    "title": "Language models are few-shot learners",
+    "authors": ["Brown T", "Mann B", "Ryder N", "et al."],
+    "year": 2020,
+    "source": "Advances in Neural Information Processing Systems (NeurIPS), 33: 1877-1901",
+    "doi_or_url": "https://arxiv.org/abs/2005.14165",
+    "status": "verified"
+  },
+  {
+    "id": 6,
+    "first_cited_at": "1.1.2",
+    "title": "Robust speech recognition via large-scale weak supervision",
+    "authors": ["Radford A", "Kim J W", "Xu T", "et al."],
+    "year": 2023,
+    "source": "International Conference on Machine Learning (ICML), 28492-28518",
+    "doi_or_url": "https://arxiv.org/abs/2212.04356",
+    "status": "verified"
+  },
+  {
+    "id": 7,
+    "first_cited_at": "1.1.2",
+    "title": "Learning transferable visual models from natural language supervision",
+    "authors": ["Radford A", "Kim J W", "Hallacy C", "et al."],
+    "year": 2021,
+    "source": "International Conference on Machine Learning (ICML), 8748-8763",
+    "doi_or_url": "https://arxiv.org/abs/2103.00020",
+    "status": "verified"
+  },
+  {
+    "id": 8,
+    "first_cited_at": "1.1.2",
+    "title": "Silero VAD: pre-trained enterprise-grade voice activity detector",
+    "authors": ["Silero Team"],
+    "year": 2023,
+    "source": "GitHub",
+    "doi_or_url": "https://github.com/snakers4/silero-vad",
+    "status": "verified"
+  },
+  {
+    "id": 9,
+    "first_cited_at": "1.2.1",
+    "title": "Therapeutic seal robot as biofeedback medical device: qualitative and quantitative evaluations of robot therapy in dementia care",
+    "authors": ["Shibata T", "Wada K"],
+    "year": 2012,
+    "source": "Proceedings of the IEEE, 100(8): 2527-2538",
+    "doi_or_url": "https://ieeexplore.ieee.org/document/6218158",
+    "status": "verified"
+  },
+  {
+    "id": 10,
+    "first_cited_at": "1.2.1",
+    "title": "情感对话技术综述",
+    "authors": ["赵妍妍", "陆鑫", "赵伟翔", "田一间", "秦兵"],
+    "year": 2024,
+    "source": "软件学报, 35(3): 1377-1402",
+    "doi_or_url": "http://www.jos.org.cn",
+    "status": "verified"
+  },
+  {
+    "id": 11,
+    "first_cited_at": "1.2.2",
+    "title": "面向深度学习的多模态融合技术研究综述",
+    "authors": ["何俊", "张彩庆", "李小珍", "张德海"],
+    "year": 2020,
+    "source": "计算机工程, 46(5): 1-11",
+    "doi_or_url": "https://doi.org/10.19678/j.issn.1000-3428.0057370",
+    "status": "verified"
+  },
+  {
+    "id": 12,
+    "first_cited_at": "1.2.2",
+    "title": "基于多尺度卷积和自注意力特征融合的多模态情感识别方法",
+    "authors": ["陈田", "蔡从虎", "袁晓辉", "等"],
+    "year": 2024,
+    "source": "计算机应用, 44(2): 369-376",
+    "doi_or_url": "https://doi.org/10.11772/j.issn.1001-9081.2023020143",
+    "status": "verified"
+  },
+  {
+    "id": 13,
+    "first_cited_at": "1.2.2",
+    "title": "基于局部特征聚类损失和多类特征融合的面部表情识别",
+    "authors": ["王浩", "栗永泽", "方宝富"],
+    "year": 2020,
+    "source": "模式识别与人工智能, 33(3): 268-276",
+    "doi_or_url": "https://doi.org/10.16451/j.cnki.issn1003-6059.202003009",
+    "status": "verified"
+  },
+  {
+    "id": 14,
+    "first_cited_at": "1.2.3",
+    "title": "基于深度学习的语言模型研究进展",
+    "authors": ["王乃钰", "叶育鑫", "刘露", "凤丽洲", "包铁", "彭涛"],
+    "year": 2021,
+    "source": "软件学报, 32(4): 1082-1115",
+    "doi_or_url": "http://www.jos.org.cn/jos/article/abstract/6169",
+    "status": "verified"
+  },
+  {
+    "id": 15,
+    "first_cited_at": "1.2.3",
+    "title": "ChatGLM: A family of large language models from GLM-130B to GLM-4 all tools",
+    "authors": ["GLM Team", "Zeng A", "Xu B", "et al."],
+    "year": 2024,
+    "source": "arXiv preprint arXiv:2406.12793",
+    "doi_or_url": "https://arxiv.org/abs/2406.12793",
+    "status": "verified"
+  },
+  {
+    "id": 16,
+    "first_cited_at": "2.1.2",
+    "title": "Qwen-VL: A versatile vision-language model for understanding, localization, text reading, and beyond",
+    "authors": ["Bai J", "Bai S", "Yang S", "et al."],
+    "year": 2023,
+    "source": "arXiv preprint arXiv:2308.12966",
+    "doi_or_url": "https://arxiv.org/abs/2308.12966",
+    "status": "verified"
+  },
+  {
+    "id": 17,
+    "first_cited_at": "2.1.2",
+    "title": "MiniCPM-V: A GPT-4V level MLLM on your phone",
+    "authors": ["Yao Y", "Yu T", "Zhang A", "et al."],
+    "year": 2024,
+    "source": "arXiv preprint arXiv:2408.01800",
+    "doi_or_url": "https://arxiv.org/abs/2408.01800",
+    "status": "verified"
+  },
+  {
+    "id": 18,
+    "first_cited_at": "2.3.1",
+    "title": "基于中文语义-音韵信息的语音识别文本校对模型",
+    "authors": ["仲美玉", "吴培良", "窦燕", "刘毅", "孔令富"],
+    "year": 2022,
+    "source": "通信学报, 43(11): 65-79",
+    "doi_or_url": "https://doi.org/10.11959/j.issn.1000-436x.2022220",
+    "status": "verified"
+  },
+  {
+    "id": 19,
+    "first_cited_at": "4.2.1",
+    "title": "Reliable crowdsourcing and deep locality-preserving learning for expression recognition in the wild (RAF-DB)",
+    "authors": ["Li S", "Deng W", "Du J P"],
+    "year": 2017,
+    "source": "IEEE Conference on Computer Vision and Pattern Recognition (CVPR), 2852-2861",
+    "doi_or_url": "https://openaccess.thecvf.com/content_cvpr_2017/papers/Li_Reliable_Crowdsourcing_and_CVPR_2017_paper.pdf",
+    "status": "verified"
+  },
+  {
+    "id": 20,
+    "first_cited_at": "4.2.1",
+    "title": "Places: A 10 million image database for scene recognition",
+    "authors": ["Zhou B", "Lapedriza A", "Khosla A", "Oliva A", "Torralba A"],
+    "year": 2018,
+    "source": "IEEE Transactions on Pattern Analysis and Machine Intelligence, 40(6): 1452-1464",
+    "doi_or_url": "https://ieeexplore.ieee.org/document/7968387",
+    "status": "verified"
+  }
+]

@@ -1,0 +1,32 @@
+%% 图 3-3 ChatSmart 一次完整对话的数据流图（含主动/被动分支与循环）
+flowchart TD
+    Start(["开始：手机连接后端"]) --> Idle["空闲：手机持续 5 秒/帧上传<br/>后端 6 秒/次 VLM 分析"]
+    Idle --> P1{"感知触发判断"}
+
+    P1 -- "用户开口说话" --> A1["音频上传<br/>audio_start → chunk → end"]
+    A1 --> A2["Silero VAD 复筛"]
+    A2 -- "未检测到人声" --> Idle
+    A2 -- "确认为人声" --> A3["Whisper 语音识别"]
+    A3 --> A4["构建 MultiModalContext<br/>视觉+情绪+听觉+行为"]
+
+    P1 -- "场景突变 / 情绪关怀 / 注意力告警" --> V1["主动触发<br/>跳过语音识别"]
+    V1 --> A4
+
+    P1 -- "未触发" --> Idle
+
+    A4 --> G1["调用 GLM-4-Flash<br/>生成回复文本"]
+    G1 --> G2["Edge-TTS 合成 MP3"]
+    G2 --> G3["WebSocket 下发<br/>tts_audio + 文字"]
+    G3 --> G4["手机端播放 + 气泡显示"]
+    G4 --> Idle
+
+    A1 -.->|TTS 期间用户抢话| INT["interrupt 消息"]
+    INT --> Stop["后端中止合成与下发"]
+    Stop --> Idle
+
+    style Start fill:#D5E8D4,stroke:#82B366
+    style Idle fill:#FFF2CC,stroke:#D6B656
+    style P1 fill:#F8CECC,stroke:#B85450
+    style V1 fill:#E1D5E7,stroke:#9673A6
+    style A4 fill:#DAE8FC,stroke:#6C8EBF
+    style INT fill:#F8CECC,stroke:#B85450

@@ -1,0 +1,167 @@
+[
+  {
+    "id": 1,
+    "title": "基于深度学习的语言模型研究进展",
+    "authors": ["王乃钰", "叶育鑫", "刘露", "凤丽洲", "包铁", "彭涛"],
+    "year": 2021,
+    "source": "软件学报, 32(4): 1082-1115",
+    "doi_or_url": "http://www.jos.org.cn/jos/article/abstract/6169",
+    "citation_count_if_available": "high",
+    "relevance_note": "LLM 综述，对应 1.2.3 与 2.1 章节",
+    "status": "verified"
+  },
+  {
+    "id": 2,
+    "title": "情感对话技术综述",
+    "authors": ["赵妍妍", "陆鑫", "赵伟翔", "田一间", "秦兵"],
+    "year": 2024,
+    "source": "软件学报, 35(3): 1377-1402",
+    "doi_or_url": "http://www.jos.org.cn",
+    "citation_count_if_available": "recent",
+    "relevance_note": "情感对话综述，覆盖本文多处引用",
+    "status": "verified"
+  },
+  {
+    "id": 3,
+    "title": "面向深度学习的多模态融合技术研究综述",
+    "authors": ["何俊", "张彩庆", "李小珍", "张德海"],
+    "year": 2020,
+    "source": "计算机工程, 46(5): 1-11",
+    "doi_or_url": "https://doi.org/10.19678/j.issn.1000-3428.0057370",
+    "citation_count_if_available": "high",
+    "relevance_note": "多模态融合分类体系，对应 2.4",
+    "status": "verified"
+  },
+  {
+    "id": 4,
+    "title": "Attention is all you need",
+    "authors": ["Vaswani A", "Shazeer N", "Parmar N", "et al."],
+    "year": 2017,
+    "source": "NeurIPS 2017: 5998-6008",
+    "doi_or_url": "https://arxiv.org/abs/1706.03762",
+    "citation_count_if_available": "very high",
+    "relevance_note": "Transformer 原始论文，对应 2.1.1",
+    "status": "verified"
+  },
+  {
+    "id": 5,
+    "title": "Language models are few-shot learners",
+    "authors": ["Brown T", "Mann B", "Ryder N", "et al."],
+    "year": 2020,
+    "source": "NeurIPS 2020, 33: 1877-1901",
+    "doi_or_url": "https://arxiv.org/abs/2005.14165",
+    "citation_count_if_available": "very high",
+    "relevance_note": "GPT-3 论文，Prompt 工程与 few-shot 起点",
+    "status": "verified"
+  },
+  {
+    "id": 6,
+    "title": "ChatGLM 技术文档（GLM-4 API 文档）",
+    "authors": ["智谱 AI"],
+    "year": 2024,
+    "source": "智谱 AI 开放平台",
+    "doi_or_url": "https://open.bigmodel.cn/dev/api",
+    "citation_count_if_available": "-",
+    "relevance_note": "本项目所用 GLM-4 系列模型官方文档",
+    "status": "verified"
+  },
+  {
+    "id": 7,
+    "title": "基于局部特征聚类损失和多类特征融合的面部表情识别",
+    "authors": ["王浩", "栗永泽", "方宝富"],
+    "year": 2020,
+    "source": "模式识别与人工智能, 33(3): 268-276",
+    "doi_or_url": "https://doi.org/10.16451/j.cnki.issn1003-6059.202003009",
+    "citation_count_if_available": "moderate",
+    "relevance_note": "面部表情识别，对应 2.2.1 和 4.2.1 误识别讨论",
+    "status": "verified"
+  },
+  {
+    "id": 8,
+    "title": "Robust speech recognition via large-scale weak supervision",
+    "authors": ["Radford A", "Kim J W", "Xu T", "et al."],
+    "year": 2023,
+    "source": "ICML 2023: 28492-28518",
+    "doi_or_url": "https://arxiv.org/abs/2212.04356",
+    "citation_count_if_available": "high",
+    "relevance_note": "Whisper 论文，本项目 STT 核心组件",
+    "status": "verified"
+  },
+  {
+    "id": 9,
+    "title": "基于中文语义-音韵信息的语音识别文本校对模型",
+    "authors": ["仲美玉", "吴培良", "窦燕", "刘毅", "孔令富"],
+    "year": 2022,
+    "source": "通信学报, 43(11): 65-79",
+    "doi_or_url": "https://doi.org/10.11959/j.issn.1000-436x.2022220",
+    "citation_count_if_available": "moderate",
+    "relevance_note": "中文语音识别校对，对应 2.3.1",
+    "status": "verified"
+  },
+  {
+    "id": 10,
+    "title": "基于多尺度卷积和自注意力特征融合的多模态情感识别方法",
+    "authors": ["陈田", "蔡从虎", "袁晓辉", "等"],
+    "year": 2024,
+    "source": "计算机应用, 44(2): 369-376",
+    "doi_or_url": "https://doi.org/10.11772/j.issn.1001-9081.2023020143",
+    "citation_count_if_available": "recent",
+    "relevance_note": "多模态情感识别最新方法，对应 2.4",
+    "status": "verified"
+  },
+  {
+    "id": 11,
+    "title": "Learning transferable visual models from natural language supervision (CLIP)",
+    "authors": ["Radford A", "Kim J W", "Hallacy C", "et al."],
+    "year": 2021,
+    "source": "ICML 2021: 8748-8763",
+    "doi_or_url": "https://arxiv.org/abs/2103.00020",
+    "citation_count_if_available": "very high",
+    "relevance_note": "CLIP/VLM 原理，对应 2.2.2",
+    "status": "verified"
+  },
+  {
+    "id": 12,
+    "title": "多模态大语言模型研究进展综述",
+    "authors": ["王磊", "刘成广", "邓赵红", "等"],
+    "year": 2024,
+    "source": "计算机学报, 47(9): 2123-2155",
+    "doi_or_url": "-",
+    "citation_count_if_available": "recent",
+    "relevance_note": "多模态 LLM 综述，对应 2.4；题录待二次校对",
+    "status": "pending_verification"
+  },
+  {
+    "id": 13,
+    "title": "基于多源域对抗迁移学习的可穿戴情绪识别技术",
+    "authors": ["邹永攀", "王丹阳", "王丹", "郑灿林", "宋奇峰", "朱毓正", "范长河", "伍楷舜"],
+    "year": 2024,
+    "source": "计算机学报, 47(2): 266-285",
+    "doi_or_url": "-",
+    "citation_count_if_available": "recent",
+    "relevance_note": "可穿戴情绪识别，对应 3.2.1 视觉感知",
+    "status": "verified"
+  },
+  {
+    "id": 14,
+    "title": "Silero VAD: pre-trained enterprise-grade voice activity detector",
+    "authors": ["Silero Team"],
+    "year": 2023,
+    "source": "GitHub / Open Source",
+    "doi_or_url": "https://github.com/snakers4/silero-vad",
+    "citation_count_if_available": "-",
+    "relevance_note": "本项目 VAD 组件官方仓库",
+    "status": "verified"
+  },
+  {
+    "id": 15,
+    "title": "深度学习模型压缩与加速综述",
+    "authors": ["高晗", "田育龙", "许封元", "仲盛"],
+    "year": 2021,
+    "source": "软件学报, 32(1): 68-92",
+    "doi_or_url": "http://www.jos.org.cn/jos/article/abstract/6096",
+    "citation_count_if_available": "high",
+    "relevance_note": "模型压缩与端侧部署，对应 5.2 展望",
+    "status": "verified"
+  }
+]
