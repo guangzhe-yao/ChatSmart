@@ -13,9 +13,10 @@ vision.py - 摄像头帧接收 + VLM场景分析 + 场景变化检测 + 场景�
 import threading
 import base64
 import json
+import time
+from difflib import SequenceMatcher
 import cv2
 import numpy as np
-from zhipuai import ZhipuAI
 import config
 
 # 合法情绪标签
@@ -25,19 +26,22 @@ _VALID_EMOTIONS = {"happy", "sad", "angry", "neutral", "surprise", "fear", "disg
 def _simple_similarity(a: str, b: str) -> float:
     if not a or not b:
         return 0.0
-    set_a = set(a)
-    set_b = set(b)
-    intersection = len(set_a & set_b)
-    union = len(set_a | set_b)
-    return intersection / union if union > 0 else 0.0
+    return SequenceMatcher(None, a.strip(), b.strip()).ratio()
 
 
 class VisionModule:
-    def __init__(self, client: ZhipuAI):
+    def __init__(self, client):
         self.client = client
 
         self.current_frame = None
         self.frame_lock    = threading.Lock()
+        self.analysis_lock = threading.Lock()
+        self.current_frame_seq = 0
+        self.current_frame_time = 0.0
+        self.current_scene_time = 0.0
+        self.current_motion_level = 0.0
+        self.stable_since = 0.0
+        self._last_motion_gray = None
 
         self.last_scene_desc    = ""
         self.current_scene_desc = ""
@@ -73,9 +77,25 @@ class VisionModule:
         if frame is None:
             print("[Vision] feed_frame: 解码失败，忽略本帧")
             return
+        now = time.time()
+        motion_gray = cv2.resize(frame, (48, 36))
+        motion_gray = cv2.cvtColor(motion_gray, cv2.COLOR_BGR2GRAY)
         with self.frame_lock:
+            if self._last_motion_gray is None or self.current_facing != facing:
+                self.current_motion_level = 1.0
+                self.stable_since = 0.0
+            else:
+                diff = cv2.absdiff(motion_gray, self._last_motion_gray)
+                self.current_motion_level = float(np.mean(diff) / 255.0)
+                if self.current_motion_level >= config.VISION_MOTION_THRESHOLD:
+                    self.stable_since = now
+                elif self.stable_since <= 0:
+                    self.stable_since = now
+            self._last_motion_gray = motion_gray
             self.current_frame = frame
             self.current_facing = facing
+            self.current_frame_seq += 1
+            self.current_frame_time = now
 
     # -------------------- 公开接口 --------------------
 
@@ -83,63 +103,106 @@ class VisionModule:
         with self.frame_lock:
             return self.current_frame.copy() if self.current_frame is not None else None
 
-    def analyze_scene(self, frame, facing: str = "back") -> str:
+    def get_frame_snapshot(self):
+        """返回同一时刻的帧、摄像头方向、帧序号和帧时间。"""
+        with self.frame_lock:
+            frame = self.current_frame.copy() if self.current_frame is not None else None
+            return frame, self.current_facing, self.current_frame_seq, self.current_frame_time
+
+    def get_motion_state(self) -> tuple[float, float]:
+        """返回当前画面运动强度和已稳定时长。"""
+        with self.frame_lock:
+            if self.stable_since <= 0:
+                stable_seconds = 0.0
+            else:
+                stable_seconds = max(0.0, time.time() - self.stable_since)
+            return self.current_motion_level, stable_seconds
+
+    def is_frame_stable_enough(self) -> bool:
+        motion, stable_seconds = self.get_motion_state()
+        return (
+            motion < config.VISION_MOTION_THRESHOLD
+            and stable_seconds >= config.VISION_STABLE_SECONDS
+        )
+
+    def is_current_snapshot(self, seq: int, facing: str,
+                            max_seq_lag: int = 1,
+                            max_age: float | None = None) -> bool:
+        with self.frame_lock:
+            if self.current_facing != facing:
+                return False
+            if self.current_frame_seq - seq > max_seq_lag:
+                return False
+            if max_age is not None and time.time() - self.current_frame_time > max_age:
+                return False
+            return True
+
+    def analyze_scene(self, frame, facing: str = "back", blocking: bool = True) -> str:
         """
         调用 ZhipuAI VLM 分析当前帧，返回场景描述文字。
         前摄时额外提取用户情绪（JSON格式），后摄只返回场景描述。
         """
+        acquired = self.analysis_lock.acquire(blocking=blocking)
+        if not acquired:
+            return ""
         try:
-            b64 = self._encode_frame(frame)
-
-            if facing == "front":
-                prompt_text = (
-                    "这是用户的自拍画面。请用JSON格式返回分析结果：\n"
-                    '{"scene":"周围环境描述(15字以内)",'
-                    '"emotion":"从happy/sad/angry/neutral/surprise/fear中选一个",'
-                    '"emotion_desc":"用户表情和状态(10字以内)"}\n'
-                    "只输出JSON，不要其他文字。"
-                )
-            else:
-                prompt_text = (
-                    "这是用户手机后摄拍到的画面。请用JSON格式返回：\n"
-                    '{"desc":"画面中最值得注意的内容(25字以内)",'
-                    '"attention":0到2的整数(0=普通日常,1=有趣值得一提,2=非常新奇或重要),'
-                    '"highlight":"最值得关注的具体事物(10字以内,普通场景留空)"}\n'
-                    "只输出JSON，不要其他文字。"
-                )
-
-            resp = self.client.chat.completions.create(
-                model="glm-4v-flash",
-                messages=[{
-                    "role": "user",
-                    "content": [
-                        {
-                            "type": "image_url",
-                            "image_url": {"url": f"data:image/jpeg;base64,{b64}"}
-                        },
-                        {
-                            "type": "text",
-                            "text": prompt_text
-                        }
-                    ]
-                }],
-                max_tokens=120
-            )
-            raw = resp.choices[0].message.content.strip()
-
-            if facing == "front":
-                desc = self._parse_front_result(raw)
-            else:
-                desc = self._parse_back_result(raw)
-                # 后摄时情绪重置为neutral
-                self.current_emotion = "neutral"
-                self.current_emotion_desc = ""
-
-            self.current_scene_desc = desc
-            return desc
+            return self._analyze_scene_locked(frame, facing)
         except Exception as e:
             print(f"[Vision] 场景分析失败: {e}")
             return ""
+        finally:
+            self.analysis_lock.release()
+
+    def _analyze_scene_locked(self, frame, facing: str = "back") -> str:
+        b64 = self._encode_frame(frame)
+
+        if facing == "front":
+            prompt_text = (
+                "这是用户的自拍画面。请用JSON格式返回分析结果：\n"
+                '{"scene":"周围环境描述(15字以内)",'
+                '"emotion":"从happy/sad/angry/neutral/surprise/fear中选一个",'
+                '"emotion_desc":"用户表情和状态(10字以内)"}\n'
+                "只输出JSON，不要其他文字。"
+            )
+        else:
+            prompt_text = (
+                "这是用户手机后摄拍到的画面。请用JSON格式返回：\n"
+                '{"desc":"画面中最值得注意的内容(25字以内)",'
+                '"attention":0到2的整数(0=普通日常,1=有趣值得一提,2=非常新奇或重要),'
+                '"highlight":"最值得关注的具体事物(10字以内,普通场景留空)"}\n'
+                "只输出JSON，不要其他文字。"
+            )
+
+        resp = self.client.chat.completions.create(
+            model=config.VISION_MODEL,
+            messages=[{
+                "role": "user",
+                "content": [
+                    {
+                        "type": "image_url",
+                        "image_url": {"url": f"data:image/jpeg;base64,{b64}"}
+                    },
+                    {
+                        "type": "text",
+                        "text": prompt_text
+                    }
+                ]
+            }],
+            max_tokens=config.VISION_MAX_TOKENS
+        )
+        raw = resp.choices[0].message.content.strip()
+
+        if facing == "front":
+            desc = self._parse_front_result(raw)
+        else:
+            desc = self._parse_back_result(raw)
+            # 后摄时情绪重置为neutral
+            self.current_emotion = "neutral"
+            self.current_emotion_desc = ""
+
+        self.current_scene_desc = desc
+        self.current_scene_time = time.time()
+        return desc
 
     @staticmethod
     def _parse_vlm_json(raw: str) -> dict | None:
@@ -153,6 +216,13 @@ class VisionModule:
         try:
             return json.loads(text)
         except (json.JSONDecodeError, ValueError):
+            start = text.find("{")
+            end = text.rfind("}")
+            if start != -1 and end != -1 and end > start:
+                try:
+                    return json.loads(text[start:end + 1])
+                except (json.JSONDecodeError, ValueError):
+                    return None
             return None
 
     def _parse_front_result(self, raw: str) -> str:

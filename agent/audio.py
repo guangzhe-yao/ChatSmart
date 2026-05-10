@@ -33,10 +33,15 @@ class AudioModule:
     def __init__(self):
         self.is_speaking  = False   # TTS正在发送中
         self.is_listening = False   # 正在接收用户音频
+        self.is_processing_speech = False  # Whisper转写 + LLM回应生成中
+        self._mobile_tts_active = False     # 手机端正在播放已下发的TTS
+        self._mobile_tts_until = 0.0        # 回执丢失时的兜底超时时间
+        self._mobile_tts_lock = threading.Lock()
 
         self._speak_queue: queue.Queue = queue.Queue()
         self._on_user_speech = None   # 识别完成回调 → core._on_user_speech
         self._tts_callback   = None   # TTS完成回调 → server发回手机
+        self._tts_generation = 0       # TTS代际编号，用于丢弃被打断后的旧音频
 
         # 接收手机音频块的缓冲（int16 bytes列表）
         self._audio_buffer: list = []
@@ -49,6 +54,9 @@ class AudioModule:
         self.last_audio_duration = 0.0   # 上次用户说话时长（秒）
         self.last_no_speech_prob = 0.0   # Whisper无语音概率（高=环境噪音）
         self.last_speech_energy  = 0.0   # 音频RMS能量（反映说话音量/情绪强度）
+        self.last_speech_peak_energy = 0.0
+        self.last_speech_clarity = 0.0    # 主说话人清晰度估计：能量×VAD占比
+        self._last_speech_segments = []
 
         self._running = False
 
@@ -102,18 +110,29 @@ class AudioModule:
 
     # -------------------- 手机音频注入接口（移动版核心） --------------------
 
-    def feed_audio_start(self):
+    def feed_audio_start(self, allow_interrupt: bool = False):
         """
         手机通知：用户开始说话（VAD触发）。
         清空缓冲区，标记录音开始。
         """
+        if self.is_listening:
+            print("[Audio] 收到重复 audio_start，保持当前缓冲")
+            return False
+        if self.is_processing_speech:
+            print("[Audio] 正在处理上一段语音，忽略新的 audio_start")
+            return False
         if self.is_speaking:
-            print("[Audio] TTS期间收到 audio_start，忽略")
-            return
+            if not allow_interrupt:
+                print("[Audio] TTS期间收到自动 audio_start，忽略以避免误打断")
+                return False
+            print("[Audio] TTS期间收到手动 audio_start，执行打断并开始收音")
+            self.interrupt_tts()
         with self._audio_lock:
             self._audio_buffer = []
         self.is_listening = True
+        self.is_processing_speech = False
         print("[Audio] 收到 audio_start，开始缓冲音频")
+        return True
 
     def feed_audio_chunk(self, pcm_int16_bytes: bytes):
         """
@@ -133,7 +152,7 @@ class AudioModule:
         取出缓冲区音频，在独立线程里跑 Whisper。
         """
         if not self.is_listening:
-            return
+            return False
         self.is_listening = False
 
         with self._audio_lock:
@@ -141,21 +160,60 @@ class AudioModule:
             self._audio_buffer = []
 
         if not buffer_copy:
-            return  # 缓冲为空，静默跳过（用户可能点太短）
+            return False  # 缓冲为空，静默跳过（用户可能点太短）
 
         # 粗估时长，音频 < 0.5s 直接不走 Whisper（用户只是触碰到按钮）
         total_bytes = sum(len(b) for b in buffer_copy)
         approx_samples = total_bytes // 2   # int16 = 2B
         approx_duration = approx_samples / config.SAMPLE_RATE
         if approx_duration < 0.5:
-            return  # 静默跳过，避免日志噪声
+            return False  # 静默跳过，避免日志噪声
 
+        self.is_processing_speech = True
         threading.Thread(
             target=self._transcribe_buffer,
             args=(buffer_copy,),
             daemon=True,
             name="whisper"
         ).start()
+        return True
+
+    def feed_audio_utterance(self, pcm_int16_bytes: bytes, source: str = "auto"):
+        """
+        自动模式一次性提交的完整语音段。
+        不进入 listening 状态，避免环境噪声反复占住后端；仍由 Silero VAD + Whisper 二次确认。
+        """
+        if self.is_processing_speech:
+            print("[Audio] 正在处理上一段语音，忽略新的自动语音段")
+            return False
+        if self.is_speaking:
+            print("[Audio] TTS期间收到自动语音段，忽略以避免回声误识别")
+            return False
+        if not pcm_int16_bytes:
+            return False
+
+        approx_samples = len(pcm_int16_bytes) // 2
+        approx_duration = approx_samples / config.SAMPLE_RATE
+        if approx_duration < 0.8:
+            return False
+
+        self.is_processing_speech = True
+        threading.Thread(
+            target=self._transcribe_buffer,
+            args=([pcm_int16_bytes],),
+            daemon=True,
+            name=f"whisper-{source}",
+        ).start()
+        return True
+
+    def cancel_listening(self):
+        """手机端判定本轮自动VAD只是噪声触发时，清空缓冲并回到空闲。"""
+        with self._audio_lock:
+            self._audio_buffer = []
+        if self.is_listening:
+            print("[Audio] 收到 audio_cancel，清空本轮噪声触发缓冲")
+        self.is_listening = False
+        self.is_processing_speech = False
 
     # -------------------- STT：Whisper 转写 --------------------
 
@@ -170,8 +228,11 @@ class AudioModule:
         注意：整个推理流程都在 _infer_lock 里串行化，防止用户快速连按
               时多个 Whisper/VAD 调用在 CUDA 上并发导致 SIGSEGV。
         """
-        with self._infer_lock:
-            self._transcribe_buffer_locked(buffer)
+        try:
+            with self._infer_lock:
+                self._transcribe_buffer_locked(buffer)
+        finally:
+            self.is_processing_speech = False
 
     def _transcribe_buffer_locked(self, buffer: list):
         try:
@@ -184,6 +245,7 @@ class AudioModule:
             duration = len(samples) / config.SAMPLE_RATE
             self.last_audio_duration = duration
             self.last_speech_energy = float(np.sqrt(np.mean(samples ** 2)))  # RMS
+            self.last_speech_peak_energy = float(np.max(np.abs(samples))) if len(samples) else 0.0
 
             # 太短的音频（<1秒）不处理
             if duration < 1.0:
@@ -196,6 +258,8 @@ class AudioModule:
                     print(f"[Audio] VAD判定为非人声（人声占比={self.last_vad_speech_ratio:.2f}），"
                           f"丢弃不走 Whisper")
                     return
+                samples = self._focus_dominant_speech(samples)
+                duration = len(samples) / config.SAMPLE_RATE
 
             print(f"[Audio] 开始 Whisper 转写，时长={duration:.1f}s，"
                   f"能量={self.last_speech_energy:.4f}，"
@@ -246,23 +310,78 @@ class AudioModule:
             total_speech = sum(seg["end"] - seg["start"] for seg in speech_segments)
             ratio = total_speech / max(len(samples), 1)
             self.last_vad_speech_ratio = float(ratio)
+            self._last_speech_segments = speech_segments
+            self.last_speech_clarity = self.last_speech_energy * self.last_vad_speech_ratio
             return ratio >= config.VAD_MIN_SPEECH_RATIO
         except Exception as e:
             # VAD 异常时降级为"通过"（保证系统可用性）
             print(f"[Audio] VAD 判定异常({e})，跳过 VAD 过滤")
             self.last_vad_speech_ratio = 0.0
+            self._last_speech_segments = []
             return True
 
+    def _focus_dominant_speech(self, samples: np.ndarray) -> np.ndarray:
+        """
+        单通道麦克风无法真正分离多人声，但可以用“段能量”近似保留离麦克风更近、
+        更清晰的主说话人语音段，过滤远处背景人声。
+        """
+        if not self._last_speech_segments:
+            return samples
+
+        padding = int(config.SAMPLE_RATE * config.SPEECH_SEGMENT_PADDING_MS / 1000)
+        scored = []
+        for seg in self._last_speech_segments:
+            start = max(0, int(seg["start"]) - padding)
+            end = min(len(samples), int(seg["end"]) + padding)
+            if end <= start:
+                continue
+            chunk = samples[start:end]
+            rms = float(np.sqrt(np.mean(chunk ** 2))) if len(chunk) else 0.0
+            scored.append((rms, start, end))
+
+        if not scored:
+            return samples
+
+        max_rms = max(item[0] for item in scored)
+        keep_floor = max(0.010, max_rms * config.DOMINANT_SPEECH_KEEP_RATIO)
+        kept = [samples[start:end] for rms, start, end in scored if rms >= keep_floor]
+        if not kept:
+            return samples
+
+        focused = np.concatenate(kept)
+        old_duration = len(samples) / config.SAMPLE_RATE
+        new_duration = len(focused) / config.SAMPLE_RATE
+        if new_duration < old_duration * 0.85:
+            print(f"[Audio] 主说话人聚焦: {old_duration:.1f}s → {new_duration:.1f}s "
+                  f"保留{len(kept)}/{len(scored)}段")
+        return focused
+
     def _is_valid_speech(self, text: str) -> bool:
-        if not text or len(text) <= 3:
+        text = text.strip()
+        if not text:
             return False
-        return not any(h in text for h in config.WHISPER_HALLUCINATIONS)
+        if text in {".", "。", "，", ",", "？", "?", "！", "!"}:
+            return False
+        lowered = text.lower()
+        hallucinations = {h.lower() for h in config.WHISPER_HALLUCINATIONS}
+        if lowered in hallucinations:
+            return self.last_speech_energy >= 0.02
+        if (self.last_no_speech_prob >= config.WHISPER_NO_SPEECH_REJECT
+                and self.last_speech_energy < config.WHISPER_LOW_ENERGY_REJECT):
+            return False
+        if self.last_no_speech_prob >= 0.40 and self.last_speech_energy < 0.018 and len(text) >= 8:
+            return False
+        if self.last_vad_speech_ratio < config.VAD_MIN_SPEECH_RATIO and len(text) < 8:
+            return False
+        if self.last_speech_energy < 0.012 and len(text) < 10:
+            return False
+        return len(text) >= 2
 
     # -------------------- TTS：生成 mp3 发回手机 --------------------
 
     def speak(self, text: str):
         """主动发言入队（由 core.py 调用）"""
-        self._speak_queue.put(text)
+        self._speak_queue.put((self._tts_generation, text))
 
     def interrupt_tts(self):
         """
@@ -271,9 +390,31 @@ class AudioModule:
         """
         cleared = self._drain_speak_queue()
         was_speaking = self.is_speaking
+        self._tts_generation += 1
         self.is_speaking = False
+        self.mark_mobile_tts_done()
         if was_speaking or cleared:
             print(f"[Audio] TTS 被中断（原播放中={was_speaking}，清空队列={cleared}条）")
+
+    @property
+    def is_mobile_tts_playing(self) -> bool:
+        """手机端真实播放窗口：优先等 tts_done，回执丢失时按估算时长自动过期。"""
+        with self._mobile_tts_lock:
+            if self._mobile_tts_active and time.time() > self._mobile_tts_until:
+                self._mobile_tts_active = False
+            return self._mobile_tts_active
+
+    def mark_mobile_tts_done(self):
+        with self._mobile_tts_lock:
+            self._mobile_tts_active = False
+            self._mobile_tts_until = 0.0
+
+    def _mark_mobile_tts_started(self, text: str):
+        # 兜底估算：中文TTS约每字0.18~0.28秒，限制范围避免异常长短文本卡住状态。
+        duration = max(1.2, min(18.0, len(text.strip()) * 0.23))
+        with self._mobile_tts_lock:
+            self._mobile_tts_active = True
+            self._mobile_tts_until = time.time() + duration
 
     def clear_pending_tts(self):
         """只清空待播队列，不打断当前正在播的 TTS（场景切换用）"""
@@ -294,15 +435,18 @@ class AudioModule:
     def _tts_worker(self):
         while self._running:
             try:
-                text = self._speak_queue.get(timeout=1)
-                self._speak(text)
+                generation, text = self._speak_queue.get(timeout=1)
+                self._speak(generation, text)
             except queue.Empty:
                 continue
 
-    def _speak(self, text: str):
+    def _speak(self, generation: int, text: str):
         self.is_speaking = True
         try:
             mp3_bytes = self._generate_tts(text)
+            if generation != self._tts_generation:
+                print("[Audio] TTS已被打断，丢弃旧音频")
+                return
             if mp3_bytes is None:
                 # TTS 失败时也要把文字送回手机，避免 UI 假死
                 print("[Audio] TTS生成失败，仅推送文字")
@@ -311,6 +455,7 @@ class AudioModule:
                 return
             print(f"[Audio] TTS生成完成 ({len(mp3_bytes)//1024}KB)，发回手机")
             if self._tts_callback:
+                self._mark_mobile_tts_started(text)
                 self._tts_callback(mp3_bytes, text)
             else:
                 print("[Audio] 警告：_tts_callback 未注册，TTS丢弃")

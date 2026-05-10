@@ -14,6 +14,7 @@ memory.py - 行为序列记录 + 情境记忆 + 意图推断
 import threading
 from datetime import datetime, timedelta
 from collections import Counter, deque
+from difflib import SequenceMatcher
 from zhipuai import ZhipuAI
 import config
 
@@ -68,6 +69,15 @@ class MemoryModule:
 
     def record_behavior(self, scene_desc: str, intent: str = ""):
         """记录一条新行为"""
+        if self._behaviors:
+            last = self._behaviors[-1]
+            sim = SequenceMatcher(None, last.scene_desc, scene_desc).ratio()
+            if sim >= 0.55:
+                last.scene_desc = scene_desc
+                last.time = datetime.now()
+                if intent:
+                    last.intent = intent
+                return
         event = BehaviorEvent(scene_desc, intent)
         self._behaviors.append(event)
 
@@ -107,7 +117,7 @@ class MemoryModule:
 
         try:
             resp = self.client.chat.completions.create(
-                model="glm-4-flash",
+                model=config.TEXT_MODEL,
                 messages=[
                     {"role": "system", "content": config.INTENT_PROMPT.format(
                         scene_context=config.SCENE_CONTEXT,

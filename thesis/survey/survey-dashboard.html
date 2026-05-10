@@ -1,0 +1,342 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>ChatSmart 用户问卷统计展示</title>
+  <style>
+    :root {
+      --blue: #2457d6;
+      --blue2: #3a8df0;
+      --green: #16a36a;
+      --orange: #f59e0b;
+      --ink: #17233d;
+      --muted: #69758f;
+      --line: #d8e2f5;
+      --soft: #f4f7fc;
+      --card: #ffffff;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: #eef3fb;
+      color: var(--ink);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", Arial, sans-serif;
+    }
+    .page {
+      width: min(1180px, calc(100vw - 40px));
+      margin: 28px auto;
+      display: grid;
+      gap: 18px;
+    }
+    .hero, .card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      box-shadow: 0 14px 36px rgba(36, 87, 214, .08);
+    }
+    .hero {
+      padding: 28px;
+      display: grid;
+      grid-template-columns: 1.4fr .7fr;
+      gap: 22px;
+      align-items: center;
+    }
+    h1, h2, h3, p { margin: 0; }
+    h1 { font-size: 34px; letter-spacing: 0; color: #102a6b; }
+    h2 { font-size: 20px; margin-bottom: 14px; color: #143681; }
+    .sub { margin-top: 8px; color: var(--muted); line-height: 1.7; }
+    .tools { display: grid; gap: 10px; }
+    .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+    input[type="url"], input[type="text"] {
+      min-width: 280px;
+      flex: 1;
+      height: 38px;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      padding: 0 12px;
+      font-size: 14px;
+    }
+    input[type="file"] { font-size: 14px; }
+    button {
+      border: 0;
+      background: var(--blue);
+      color: white;
+      height: 38px;
+      padding: 0 14px;
+      border-radius: 6px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    button.secondary { background: #e8eefc; color: #143681; }
+    .qrbox {
+      min-height: 250px;
+      display: grid;
+      place-items: center;
+      background: linear-gradient(135deg, #f7faff, #eef5ff);
+      border: 1px dashed #b7c9ef;
+      border-radius: 8px;
+      text-align: center;
+      padding: 18px;
+    }
+    .qrbox img { width: 210px; height: 210px; image-rendering: pixelated; }
+    .hint { color: var(--muted); font-size: 13px; line-height: 1.6; }
+    .grid4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+    .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+    .card { padding: 20px; }
+    .kpi {
+      min-height: 118px;
+      border-left: 5px solid var(--blue);
+      background: linear-gradient(135deg, #fff, #f7faff);
+    }
+    .num { font-size: 34px; color: var(--blue); font-weight: 900; font-variant-numeric: tabular-nums; }
+    .lbl { margin-top: 8px; color: var(--muted); font-size: 14px; }
+    table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    th {
+      text-align: left;
+      background: #214bd0;
+      color: white;
+      padding: 10px;
+      font-weight: 800;
+    }
+    td { padding: 10px; border-bottom: 1px solid var(--line); }
+    tr:nth-child(even) td { background: #f8fbff; }
+    .bar {
+      height: 10px;
+      background: #e5ecfb;
+      border-radius: 20px;
+      overflow: hidden;
+    }
+    .bar span { display: block; height: 100%; background: linear-gradient(90deg, var(--blue), var(--blue2)); }
+    .tag {
+      display: inline-flex;
+      align-items: center;
+      height: 24px;
+      padding: 0 9px;
+      border-radius: 999px;
+      background: #e9f7f0;
+      color: #047857;
+      font-weight: 800;
+      font-size: 12px;
+    }
+    .warn { background: #fff7e6; color: #a16207; }
+    .footer {
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.8;
+      padding-bottom: 24px;
+    }
+    @media print {
+      body { background: white; }
+      .page { width: 100%; margin: 0; }
+      button, input, .tools .hint { display: none; }
+      .hero, .card { box-shadow: none; }
+    }
+    @media (max-width: 860px) {
+      .hero, .grid2, .grid4 { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <section class="hero">
+      <div>
+        <h1>ChatSmart 用户主观评价问卷</h1>
+        <p class="sub">答辩展示面板：用于展示问卷二维码、有效样本数、五类维度评分、逐题均分与填写方式分布。数据口径为“真实工程闭环测试 + 演示体验问卷评估”。</p>
+        <div class="tools" style="margin-top:18px">
+          <div class="row">
+            <input id="surveyUrl" type="url" placeholder="粘贴问卷星/腾讯问卷公开填写链接，例如 https://wj.qq.com/s2/..." />
+            <button id="saveUrl">生成二维码</button>
+            <button class="secondary" id="printPage">打印/导出 PDF</button>
+          </div>
+          <div class="row">
+            <input id="csvFile" type="file" accept=".csv,text/csv" />
+            <button class="secondary" id="loadDemo">载入示例格式</button>
+          </div>
+          <p class="hint">说明：二维码使用公开 QR 图片接口生成，需要联网显示。CSV 建议按 <code>responses-template.csv</code> 字段导入；问卷平台导出的列名不同也没关系，只要列里包含 q1-q15 或 Q1-Q15 即可。</p>
+        </div>
+      </div>
+      <div class="qrbox" id="qrbox">
+        <div>
+          <strong>问卷二维码</strong>
+          <p class="hint" style="margin-top:8px">粘贴问卷公开链接后生成。答辩现场可展示该二维码让老师扫码查看问卷内容。</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="grid4">
+      <div class="card kpi"><div class="num" id="totalN">0</div><div class="lbl">有效问卷数</div></div>
+      <div class="card kpi"><div class="num" id="overallAvg">--</div><div class="lbl">15 题总体均分 / 5</div></div>
+      <div class="card kpi"><div class="num" id="positiveRate">--</div><div class="lbl">4-5 分占比</div></div>
+      <div class="card kpi"><div class="num" id="topDimension">--</div><div class="lbl">最高评分维度</div></div>
+    </section>
+
+    <section class="grid2">
+      <div class="card">
+        <h2>五类维度均分</h2>
+        <table>
+          <thead><tr><th>维度</th><th>题目</th><th>均分</th><th>可视化</th></tr></thead>
+          <tbody id="dimensionRows"></tbody>
+        </table>
+      </div>
+      <div class="card">
+        <h2>填写方式分布</h2>
+        <table>
+          <thead><tr><th>方式</th><th>人数</th><th>占比</th></tr></thead>
+          <tbody id="modeRows"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>逐题均分统计</h2>
+      <table>
+        <thead><tr><th>题号</th><th>评价维度</th><th>题目</th><th>均分</th><th>4-5 分占比</th></tr></thead>
+        <tbody id="questionRows"></tbody>
+      </table>
+    </section>
+
+    <section class="card">
+      <h2>答辩说明口径</h2>
+      <p class="sub">当前系统仍是毕业设计原型，需要手机端 App、PC 后端和同一局域网配合运行。因此我将评估分为两部分：完整链路性能由真实手机与 PC 后端环境采集；用户主观评价通过现场体验、观看演示或交互录屏后的问卷反馈收集。这里的有效问卷数不等同于所有参与者都安装 App 并完成长时间真实使用。</p>
+      <p class="sub"><span class="tag">建议展示</span> 问卷二维码、题目截图、有效样本数、五类维度均分、开放题代表性反馈。<span class="tag warn">避免表述</span> “108 人全部安装 App 完整测试”。</p>
+    </section>
+
+    <div class="footer">
+      文件位置：thesis/survey/survey-dashboard.html。导入 CSV 后可直接用于答辩展示，也可以用浏览器打印为 PDF。
+    </div>
+  </main>
+
+  <script>
+    const questions = [
+      ['q1','使用顺畅度','系统从“用户说话”到“语音回复”的整体流程容易理解。'],
+      ['q2','使用顺畅度','手机端界面状态（空闲、聆听、思考、说话）清晰易懂。'],
+      ['q3','使用顺畅度','语音输入、语音播放和聊天气泡的交互方式符合直觉。'],
+      ['q4','主动发言恰当性','系统根据场景变化主动开口的设计是有价值的。'],
+      ['q5','主动发言恰当性','系统主动提醒或关心用户时，不会显得突兀。'],
+      ['q6','主动发言恰当性','用户正在说话或刚问完问题时，系统应优先回答用户而不是主动插话。'],
+      ['q7','情感回应贴心度','系统在用户表达负面情绪时的回应具有安慰感。'],
+      ['q8','情感回应贴心度','系统的回复语气比普通命令式语音助手更像“陪伴者”。'],
+      ['q9','情感回应贴心度','系统结合环境与情绪进行回复，比纯文字聊天更自然。'],
+      ['q10','长期使用意愿','如果后续部署更方便，我愿意在散步、购物或独处时尝试使用。'],
+      ['q11','长期使用意愿','我认为该系统对老人、独居人群或需要陪伴的人有潜在价值。'],
+      ['q12','长期使用意愿','我能接受系统通过摄像头和麦克风理解环境，但希望有明确隐私保护。'],
+      ['q13','推荐意愿','我愿意把这个系统作为一个有意思的智能陪伴原型推荐给别人了解。'],
+      ['q14','推荐意愿','相比普通语音助手，我认为 ChatSmart 的“主动陪伴”有差异化。'],
+      ['q15','推荐意愿','如果未来改成云端部署或一键安装，我认为它更适合真实用户测试。']
+    ];
+    const dimensions = {
+      '使用顺畅度': ['q1','q2','q3'],
+      '主动发言恰当性': ['q4','q5','q6'],
+      '情感回应贴心度': ['q7','q8','q9'],
+      '长期使用意愿': ['q10','q11','q12'],
+      '推荐意愿': ['q13','q14','q15']
+    };
+
+    const demoRows = [
+      {experience_mode:'观看交互录屏', q1:5,q2:4,q3:4,q4:5,q5:4,q6:5,q7:4,q8:4,q9:5,q10:4,q11:5,q12:4,q13:4,q14:5,q15:5},
+      {experience_mode:'观看现场演示', q1:4,q2:4,q3:5,q4:4,q5:4,q6:5,q7:4,q8:5,q9:4,q10:4,q11:5,q12:3,q13:4,q14:4,q15:5},
+      {experience_mode:'现场真实体验', q1:5,q2:5,q3:4,q4:4,q5:4,q6:5,q7:5,q8:4,q9:4,q10:3,q11:5,q12:4,q13:4,q14:5,q15:5}
+    ];
+
+    function parseCSV(text) {
+      const rows = [];
+      let row = [], cell = '', q = false;
+      for (let i = 0; i < text.length; i++) {
+        const c = text[i], n = text[i + 1];
+        if (q) {
+          if (c === '"' && n === '"') { cell += '"'; i++; }
+          else if (c === '"') q = false;
+          else cell += c;
+        } else {
+          if (c === '"') q = true;
+          else if (c === ',') { row.push(cell); cell = ''; }
+          else if (c === '\n') { row.push(cell); rows.push(row); row = []; cell = ''; }
+          else if (c !== '\r') cell += c;
+        }
+      }
+      if (cell || row.length) { row.push(cell); rows.push(row); }
+      const headers = rows.shift()?.map(h => h.trim()) || [];
+      return rows.filter(r => r.some(Boolean)).map(r => Object.fromEntries(headers.map((h,i)=>[h, r[i] ?? ''])));
+    }
+
+    function getScore(row, key) {
+      const candidates = [key, key.toUpperCase(), key.replace('q','Q'), `第${key.slice(1)}题`];
+      for (const c of candidates) {
+        if (row[c] !== undefined) {
+          const m = String(row[c]).match(/[1-5]/);
+          return m ? Number(m[0]) : NaN;
+        }
+      }
+      return NaN;
+    }
+    function avg(nums) {
+      const xs = nums.filter(n => Number.isFinite(n));
+      return xs.length ? xs.reduce((a,b)=>a+b,0) / xs.length : NaN;
+    }
+    function pct(n) { return Number.isFinite(n) ? `${Math.round(n * 100)}%` : '--'; }
+    function fixed(n) { return Number.isFinite(n) ? n.toFixed(2) : '--'; }
+    function modeValue(row) {
+      return row.experience_mode || row['本次了解 ChatSmart 的方式'] || row['了解方式'] || row['体验方式'] || '未记录';
+    }
+    function render(rows) {
+      const n = rows.length;
+      document.getElementById('totalN').textContent = n;
+      const allScores = rows.flatMap(r => questions.map(q => getScore(r, q[0]))).filter(Number.isFinite);
+      const overall = avg(allScores);
+      document.getElementById('overallAvg').textContent = fixed(overall);
+      document.getElementById('positiveRate').textContent = allScores.length ? pct(allScores.filter(x=>x>=4).length/allScores.length) : '--';
+
+      const dimStats = Object.entries(dimensions).map(([name, keys]) => {
+        const scores = rows.flatMap(r => keys.map(k => getScore(r,k))).filter(Number.isFinite);
+        return {name, keys: keys.join(', ').toUpperCase(), mean: avg(scores)};
+      });
+      dimStats.sort((a,b)=>(b.mean||0)-(a.mean||0));
+      document.getElementById('topDimension').textContent = dimStats[0] && Number.isFinite(dimStats[0].mean) ? dimStats[0].name : '--';
+      document.getElementById('dimensionRows').innerHTML = dimStats.map(d => `
+        <tr><td><strong>${d.name}</strong></td><td>${d.keys}</td><td>${fixed(d.mean)}</td><td><div class="bar"><span style="width:${Number.isFinite(d.mean)?d.mean/5*100:0}%"></span></div></td></tr>
+      `).join('');
+
+      const modes = {};
+      rows.forEach(r => { const m = modeValue(r); modes[m] = (modes[m] || 0) + 1; });
+      document.getElementById('modeRows').innerHTML = Object.entries(modes).map(([m,c]) => `
+        <tr><td>${m}</td><td>${c}</td><td>${n ? pct(c/n) : '--'}</td></tr>
+      `).join('') || '<tr><td colspan="3">暂无数据</td></tr>';
+
+      document.getElementById('questionRows').innerHTML = questions.map(([key, dim, text]) => {
+        const scores = rows.map(r => getScore(r,key)).filter(Number.isFinite);
+        const mean = avg(scores);
+        const positive = scores.length ? scores.filter(x=>x>=4).length / scores.length : NaN;
+        return `<tr><td>${key.toUpperCase()}</td><td>${dim}</td><td>${text}</td><td><strong>${fixed(mean)}</strong></td><td>${pct(positive)}</td></tr>`;
+      }).join('');
+    }
+
+    function updateQR(url) {
+      const box = document.getElementById('qrbox');
+      if (!url) {
+        box.innerHTML = '<div><strong>问卷二维码</strong><p class="hint" style="margin-top:8px">粘贴问卷公开链接后生成。答辩现场可展示该二维码让老师扫码查看问卷内容。</p></div>';
+        return;
+      }
+      localStorage.setItem('chatsmartSurveyUrl', url);
+      const qr = `https://api.qrserver.com/v1/create-qr-code/?size=420x420&margin=12&data=${encodeURIComponent(url)}`;
+      box.innerHTML = `<div><img src="${qr}" alt="问卷二维码"><p class="hint" style="margin-top:10px;word-break:break-all">${url}</p></div>`;
+    }
+
+    document.getElementById('saveUrl').addEventListener('click', () => updateQR(document.getElementById('surveyUrl').value.trim()));
+    document.getElementById('printPage').addEventListener('click', () => window.print());
+    document.getElementById('loadDemo').addEventListener('click', () => render(demoRows));
+    document.getElementById('csvFile').addEventListener('change', async (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const text = await file.text();
+      render(parseCSV(text));
+    });
+
+    const params = new URLSearchParams(location.search);
+    const initialUrl = params.get('url') || localStorage.getItem('chatsmartSurveyUrl') || '';
+    document.getElementById('surveyUrl').value = initialUrl;
+    updateQR(initialUrl);
+    render([]);
+  </script>
+</body>
+</html>

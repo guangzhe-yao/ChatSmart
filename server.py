@@ -8,7 +8,7 @@ server.py - FastAPI + WebSocket
 
 /ws/mobile 协议：
   手机 → 电脑：
-    {type:"frame",       data:"<base64_jpeg>", facing:"back"|"front"}
+    {type:"frame",       data:"<base64_jpeg>", facing:"back"|"front", seq:1, client_ts:...}
     {type:"audio_start"}
     {type:"audio_chunk", data:"<base64_pcm_int16>"}
     {type:"audio_end"}
@@ -20,6 +20,7 @@ server.py - FastAPI + WebSocket
     {type:"tts_audio",  data:"<base64_mp3>", text:"..."}
     {type:"chat",       role:"assistant"|"user"|"system", text:"..."}
     {type:"status",     state:"idle"|"thinking"|"speaking"|"listening"}
+    {type:"frame_ack",  seq:1, client_ts:..., server_ts:...}
     {type:"scene",      desc:"...", scene_type:"..."}
     {type:"pong"}
     {type:"error",      msg:"..."}
@@ -166,6 +167,8 @@ async def mobile_ws_ep(ws: WebSocket):
     # 注册TTS回调：TTS生成后通过此回调把mp3 bytes发回手机
     # mp3_bytes 为空时（TTS失败），只推送文字，让UI仍能显示气泡，不假死
     def tts_callback(mp3_bytes: bytes, text: str):
+        if _mobile_ws is not ws:
+            return
         if mp3_bytes:
             send_to_mobile({
                 "type": "tts_audio",
@@ -191,8 +194,9 @@ async def mobile_ws_ep(ws: WebSocket):
     except Exception as e:
         print(f"[Server] 手机WS异常: {e}")
     finally:
-        _mobile_ws = None
-        if _agent:
+        if _mobile_ws is ws:
+            _mobile_ws = None
+        if _agent and _mobile_ws is None:
             _agent.audio.set_tts_callback(None)
         print("[Server] 手机客户端已断开")
 
@@ -211,31 +215,81 @@ async def _handle_mobile_message(raw: str):
         # 手机发来摄像头帧
         data   = msg.get("data", "")
         facing = msg.get("facing", "back")
+        seq = msg.get("seq", 0)
+        client_ts = msg.get("client_ts")
         if data and _agent:
-            jpeg_bytes = base64.b64decode(data)
+            try:
+                jpeg_bytes = base64.b64decode(data)
+            except Exception:
+                send_to_mobile({"type": "error", "message": "frame base64解码失败"})
+                return
             _agent.vision.feed_frame(jpeg_bytes, facing)
+            send_to_mobile({
+                "type": "frame_ack",
+                "seq": seq,
+                "client_ts": client_ts,
+                "server_ts": int(time.time() * 1000),
+                "facing": facing,
+            })
             # 同步场景描述到浏览器
-            broadcast({"type": "scene",
-                       "desc": _agent.vision.current_scene_desc,
-                       "scene_type": _agent.vision.current_scene_type})
+            if _agent.vision.current_scene_desc:
+                broadcast({"type": "scene",
+                           "desc": _agent.vision.current_scene_desc,
+                           "scene_type": _agent.vision.current_scene_type})
 
     elif t == "audio_start":
+        source = msg.get("source", "auto")
+        allow_interrupt = source == "manual" or bool(msg.get("barge_in"))
+        was_speaking = bool(_agent and _agent.is_speaking)
+        started = False
         if _agent:
-            _agent.audio.feed_audio_start()
-        send_to_mobile({"type": "status", "state": "listening"})
-        broadcast({"type": "status", "state": "listening"})
+            started = _agent.audio.feed_audio_start(allow_interrupt=allow_interrupt)
+        if started and was_speaking and allow_interrupt:
+            send_to_mobile({"type": "stop_audio"})
+        if started:
+            status = {"type": "status", "state": "listening", "source": source}
+            send_to_mobile(status)
+            broadcast(status)
 
     elif t == "audio_chunk":
         data = msg.get("data", "")
         if data and _agent:
-            pcm_bytes = base64.b64decode(data)
+            try:
+                pcm_bytes = base64.b64decode(data)
+            except Exception:
+                send_to_mobile({"type": "error", "message": "audio_chunk base64解码失败"})
+                return
             _agent.audio.feed_audio_chunk(pcm_bytes)
 
+    elif t == "audio_utterance":
+        data = msg.get("data", "")
+        source = msg.get("source", "auto")
+        started = False
+        if data and _agent:
+            try:
+                pcm_bytes = base64.b64decode(data)
+            except Exception:
+                send_to_mobile({"type": "error", "message": "audio_utterance base64解码失败"})
+                return
+            started = _agent.audio.feed_audio_utterance(pcm_bytes, source=source)
+        state = "thinking" if started else "idle"
+        status = {"type": "status", "state": state, "source": source}
+        send_to_mobile(status)
+        broadcast(status)
+
     elif t == "audio_end":
+        started = False
         if _agent:
-            _agent.audio.feed_audio_end()
-        send_to_mobile({"type": "status", "state": "thinking"})
-        broadcast({"type": "status", "state": "thinking"})
+            started = _agent.audio.feed_audio_end()
+        state = "thinking" if started else "idle"
+        send_to_mobile({"type": "status", "state": state})
+        broadcast({"type": "status", "state": state})
+
+    elif t == "audio_cancel":
+        if _agent:
+            _agent.audio.cancel_listening()
+        send_to_mobile({"type": "status", "state": "idle"})
+        broadcast({"type": "status", "state": "idle"})
 
     elif t == "camera_switch":
         facing = msg.get("facing", "back")
@@ -267,8 +321,17 @@ async def _handle_mobile_message(raw: str):
         send_to_mobile({"type": "status", "state": "idle"})
         broadcast({"type": "status", "state": "idle"})
 
+    elif t == "tts_done":
+        # 手机端真实播放完成回执：避免后端过早触发主动发言，造成语音混播。
+        if _agent:
+            _agent.audio.mark_mobile_tts_done()
+
     elif t == "ping":
-        send_to_mobile({"type": "pong"})
+        send_to_mobile({
+            "type": "pong",
+            "client_ts": msg.get("client_ts"),
+            "server_ts": int(time.time() * 1000),
+        })
 
     else:
         print(f"[Server] 未知消息类型: {t}")
@@ -280,7 +343,14 @@ def start_push_loop(agent: AgentCore):
         last_state = last_scene = last_behavior = ""
         while True:
             # 状态变化
-            s = "speaking" if agent.is_speaking else "listening" if agent.is_listening else "idle"
+            if agent.is_speaking:
+                s = "speaking"
+            elif agent.is_listening:
+                s = "listening"
+            elif agent.is_thinking:
+                s = "thinking"
+            else:
+                s = "idle"
             if s != last_state:
                 broadcast({"type": "status", "state": s})
                 send_to_mobile({"type": "status", "state": s})

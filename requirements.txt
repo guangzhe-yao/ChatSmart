@@ -1,0 +1,11 @@
+fastapi>=0.110
+uvicorn[standard]>=0.29
+zhipuai>=2.1
+requests>=2.31
+openai-whisper>=20231117
+edge-tts>=6.1
+opencv-python>=4.8
+numpy>=1.24
+websockets>=12.0
+silero-vad>=5.1
+torch>=2.1

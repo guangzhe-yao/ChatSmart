@@ -92,6 +92,8 @@ class MultiModalContext:
         # 视觉上下文
         if self.scene_desc:
             parts.append(f"画面:{self.scene_desc}")
+        if self.intent:
+            parts.append(f"用户意图:{self.intent}")
 
         # 情绪上下文（前摄时）
         if self.facing == "front" and self.emotion != "neutral":

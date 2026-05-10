@@ -5,3 +5,12 @@
 __pycache__/
 *.pyc
 *.pyo
+
+# 本地密钥与运行配置
+.env
+.env.*
+!.env.example
+agent/key.txt
+
+# 本地交互日志
+logs/

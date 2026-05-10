@@ -62,6 +62,8 @@
 - `{type:"chat", role:"assistant"|"user", text:"..."}`
 - `{type:"status", state:"idle"|"thinking"|"speaking"|"listening"}`
 - `{type:"scene", desc:"...", scene_type:"..."}`
+- `{type:"stop_audio"}`（用户开口或打断时下发，手机端立即停止旧 TTS）
+- `{type:"behavior", summary:"..."}` / `{type:"pong"}` / `{type:"error", msg:"..."}`
 
 ## 数据结构（MultiModalContext）
 
@@ -90,7 +92,10 @@
 ## 关键参数
 
 - SCENE_INTERVAL = 6 秒（主循环分析间隔）
-- SCENE_CHANGE_THRESHOLD = 0.65
+- SCENE_CHANGE_THRESHOLD = 0.45（基于顺序相似度判断场景变化，降低手持画面轻微改写误触）
+- PROACTIVE_MIN_INTERVAL = 12 秒
+- EMOTION_CARE_INTERVAL = 45 秒
+- USER_TURN_COOLDOWN = 18 秒（用户说话后暂停主动发言，避免被动回答和主动话术抢队列）
 - MEMORY_MAX_BEHAVIORS = 20
 - MEMORY_WINDOW_MINUTES = 3（Phase 3.5 前是 10，缩短以配合摄像头切换）
 - DIALOGUE_HISTORY_MAX = 8
@@ -100,17 +105,18 @@
 ## 主要创新点（6 条）
 
 1. 多模态结构化融合（视觉+听觉+行为+情绪 → MultiModalContext → 文本化融合 Prompt）
-2. 情绪驱动主动关怀（前摄 + 负面情绪阈值触发）
-3. 对话风格自适应（按用户输入长度分三档）
-4. 注意力引导（后摄 attention 分数触发主动发言）
-5. 听觉特征挖掘（Whisper no\_speech\_prob + 能量 + Silero VAD 两级确认）
-6. **两级人声识别**（手机端能量+ZCR+自适应底线初筛 + 后端 Silero VAD 神经网络二次确认）
+2. 四重主动对话触发（场景变化 / 时间间隔 / 情绪关怀 / 注意力引导）
+3. **用户回合优先调度**（listening/thinking/speaking 抑制、生成后二次检查、stop\_audio 打断）
+4. **两级人声识别**（手机端能量+ZCR+自适应底线初筛 + 后端 Silero VAD 神经网络二次确认）
+5. 对话风格三档自适应（brief/normal/talkative，按用户输入长度分档）
+6. Flutter 真机闭环（摄像头、流式录音、TTS 播放、USB 覆盖安装）
 
 ## Phase 3.5 工程优化
 
 - Silero VAD 集成 + 串行化推理锁（解决 Whisper CUDA 多线程 SIGSEGV）
 - 摄像头切换时清空帧/场景/记忆/待播 TTS（避免 AI 说旧场景）
 - setBusy 抑制 TTS 期 VAD 误触（修复 52 次/32min 回声自反馈）
+- 用户回合优先调度：用户开始说话时下发 stop\_audio，识别完成后 interrupt\_tts 清空旧队列，并用 USER\_TURN\_COOLDOWN 抑制刚回答后的主动插话
 - 手机端自适应 VAD：EMA 噪声底线 + ZCR 零交叉率 + 启动校准期
 - 双模式：自动（默认）/ 手动（嘈杂环境）
 - 自定义 CartoonFacePainter 表情动画（面部状态联动）

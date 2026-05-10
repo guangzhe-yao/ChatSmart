@@ -11,7 +11,6 @@ dialogue.py - 对话管理（多模态融合版）
 import re as _re
 import time as _time
 
-from zhipuai import ZhipuAI
 from agent.context import MultiModalContext
 from agent.memory import MemoryModule
 import config
@@ -22,10 +21,11 @@ _BOT_PREFIXES = ("小智：", "小智:", "助手：", "[小智]")
 # LLM 偶尔会把上下文前缀（如 "[画面:... | 情绪:...] 用户说:..."）原样复述到回答开头，
 # 这里用正则一次性剥离掉。
 _CONTEXT_PREFIX_RE = _re.compile(r"^\s*\[[^\]]{0,80}\]\s*(用户说[:：])?\s*")
+_FENCE_RE = _re.compile(r"^```(?:[a-zA-Z0-9_-]+)?\s*|\s*```$")
 
 
 class DialogueModule:
-    def __init__(self, client: ZhipuAI, memory: MemoryModule):
+    def __init__(self, client, memory: MemoryModule):
         self.client = client
         self.memory = memory
         self._last_spoke_time = 0.0
@@ -33,10 +33,15 @@ class DialogueModule:
     # -------------------- 决策 --------------------
 
     def should_speak_proactively(self, strategy: dict, scene_changed: bool) -> bool:
-        """场景变化 → 立即说；否则看距上次发言是否超过 speak_interval。"""
+        """决定是否主动说话。场景变化也要受最短间隔限制，避免频繁插话。"""
         speak_interval = strategy.get("speak_interval", config.SCENE_INTERVAL)
-        elapsed = _time.time() - self._last_spoke_time
-        return scene_changed or (elapsed >= speak_interval)
+        elapsed = self.seconds_since_last_spoke()
+        if scene_changed and elapsed >= config.PROACTIVE_MIN_INTERVAL:
+            return True
+        return elapsed >= speak_interval
+
+    def seconds_since_last_spoke(self) -> float:
+        return _time.time() - self._last_spoke_time
 
     # -------------------- Prompt 构建 --------------------
 
@@ -71,7 +76,7 @@ class DialogueModule:
                   temperature: float, strip_prefix: bool = False) -> str:
         """统一的 LLM 调用 + 可选前缀清理。"""
         resp = self.client.chat.completions.create(
-            model="glm-4-flash",
+            model=config.TEXT_MODEL,
             messages=messages,
             max_tokens=max_tokens,
             temperature=temperature,
@@ -80,10 +85,24 @@ class DialogueModule:
         if strip_prefix:
             # 先剥离 LLM 复述的上下文前缀，如 "[画面:... | 情绪:...] 用户说:"
             result = _CONTEXT_PREFIX_RE.sub("", result, count=1).strip()
+            result = _FENCE_RE.sub("", result).strip()
             for prefix in _BOT_PREFIXES:
                 if result.startswith(prefix):
                     result = result[len(prefix):].strip()
+            result = self._trim_reply(result, max_chars=90)
         return result
+
+    @staticmethod
+    def _trim_reply(text: str, max_chars: int) -> str:
+        """避免模型偶发长篇输出影响对话节奏。"""
+        text = " ".join((text or "").split())
+        if len(text) <= max_chars:
+            return text
+        for sep in ("。", "！", "？", "～", "~", "\n"):
+            pos = text.find(sep)
+            if 10 <= pos + 1 <= max_chars:
+                return text[:pos + 1].strip()
+        return text[:max_chars].rstrip("，,。.!！?？") + "…"
 
     def _get_avoid_text(self) -> str:
         recent = self.memory.get_recent_assistant_replies(3)

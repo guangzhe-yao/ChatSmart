@@ -4,13 +4,58 @@
 所有参数集中在这里，其他模块只 import config
 """
 
-# ==================== API ====================
-# 优先从环境变量 ZHIPU_API_KEY 读取，未设置时回退到内置 key（方便本地调试）
+# ==================== API / 模型 Provider ====================
+# LLM_PROVIDER=zhipu：智谱 GLM 稳定主线
+# LLM_PROVIDER=mimo ：小米 MiMo Token Plan 实验增强版
 import os as _os
-API_KEY = _os.environ.get(
-    "ZHIPU_API_KEY",
-    "7b071859975b45109ff3e1b550c4b2f8.EEr5KNazGHioPBJW",
+from pathlib import Path as _Path
+
+
+def _load_local_env():
+    """加载仓库根目录 .env，避免把本地密钥写进源码。"""
+    env_path = _Path(__file__).resolve().parent / ".env"
+    if not env_path.exists():
+        return
+    for line in env_path.read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, value = line.split("=", 1)
+        key = key.strip()
+        value = value.strip().strip('"').strip("'")
+        _os.environ.setdefault(key, value)
+
+
+_load_local_env()
+
+LLM_PROVIDER = _os.environ.get("LLM_PROVIDER", "zhipu").strip().lower()
+
+API_KEY = _os.environ.get("ZHIPU_API_KEY", "")
+MIMO_API_KEY = _os.environ.get("MIMO_API_KEY", "")
+MIMO_BASE_URL = _os.environ.get(
+    "MIMO_BASE_URL",
+    "https://token-plan-cn.xiaomimimo.com/v1",
 )
+# MiMo 会返回 reasoning_content，小 token 预算容易导致正文 content 被截断。
+MIMO_MIN_MAX_TOKENS = int(_os.environ.get("MIMO_MIN_MAX_TOKENS", "768"))
+MIMO_EMPTY_RETRY_TOKENS = int(_os.environ.get("MIMO_EMPTY_RETRY_TOKENS", "1536"))
+MIMO_DISABLE_THINKING = _os.environ.get("MIMO_DISABLE_THINKING", "1") != "0"
+MIMO_TIMEOUT = int(_os.environ.get("MIMO_TIMEOUT", "40"))
+MIMO_MAX_RETRY = int(_os.environ.get("MIMO_MAX_RETRY", "3"))
+
+if LLM_PROVIDER == "mimo":
+    if not MIMO_API_KEY:
+        raise RuntimeError("LLM_PROVIDER=mimo 时必须设置 MIMO_API_KEY，可写入仓库根目录 .env")
+    TEXT_MODEL = _os.environ.get("MIMO_TEXT_MODEL", "mimo-v2.5-pro")
+    # MiMo 当前 /v1/chat/completions 中，mimo-v2.5 支持 image_url，mimo-v2.5-pro 不支持图片输入。
+    VISION_MODEL = _os.environ.get("MIMO_VISION_MODEL", "mimo-v2.5")
+    VISION_MAX_TOKENS = int(_os.environ.get("MIMO_VISION_MAX_TOKENS", "768"))
+else:
+    if not API_KEY:
+        raise RuntimeError("LLM_PROVIDER=zhipu 时必须设置 ZHIPU_API_KEY，可写入仓库根目录 .env")
+    TEXT_MODEL = _os.environ.get("ZHIPU_TEXT_MODEL", "glm-4-flash")
+    VISION_MODEL = _os.environ.get("ZHIPU_VISION_MODEL", "glm-4v-flash")
+    VISION_MAX_TOKENS = int(_os.environ.get("ZHIPU_VISION_MAX_TOKENS", "160"))
 
 # ==================== 场景 ====================
 SCENE_CONTEXT = "日常生活场景"   # 通用场景，不再限定超市
@@ -24,8 +69,19 @@ FRAME_QUALITY  = 65    # JPEG压缩质量
 # ==================== 场景分析 ====================
 EMOTION_INTERVAL      = 3      # DeepFace情绪检测间隔（秒，PC版保留）
 SCENE_INTERVAL        = 6      # 两次场景分析间隔（秒，10→6 提升实时性）
-SCENE_CHANGE_THRESHOLD = 0.65  # 手持场景摄像头晃动大，阈值从0.4调高到0.65
+SCENE_CHANGE_THRESHOLD = 0.45  # 基于顺序相似度判断场景变化，降低手持画面轻微改写带来的误触发
 FORCE_SPEAK_EVERY     = 3      # 每N次分析强制说一次（旧逻辑兼容保留）
+PROACTIVE_MIN_INTERVAL = 12     # 主动发言最短间隔，避免手持画面轻微变化时频繁插话
+EMOTION_CARE_INTERVAL  = 45     # 情绪关怀最短间隔，避免连续检测负面情绪时重复安慰
+USER_TURN_COOLDOWN     = 18     # 用户说话后暂停主动发言，避免被动回答和主动话术抢队列
+VISUAL_RESULT_MAX_AGE  = 8.0    # VLM结果允许的最大帧龄，避免分析中有新帧就误丢弃
+VISUAL_QUESTION_MAX_FRAME_AGE = 8.0 # 用户问画面时允许使用的最新手机帧最大年龄
+VISION_MOTION_THRESHOLD = 0.18  # 帧间差异超过该值才视为明显快速移动
+VISION_STABLE_SECONDS   = 1.2   # 后台主动分析等待的最低稳定时长；视觉问答不受此限制
+VISION_MIN_ANALYSIS_GAP = 4.0   # 画面不够稳时，至少隔多久仍强制做一次后台分析
+SCENE_INTERVAL_ACTIVE   = 3     # 切换/移动后的积极分析间隔
+SCENE_INTERVAL_STABLE   = 10    # 场景稳定后的降频分析间隔
+SCENE_STABLE_LOW_POWER_SECONDS = 18 # 稳定超过该时长后进入低功耗视觉节奏
 
 # ==================== 音频 ====================
 SAMPLE_RATE       = 16000
@@ -49,6 +105,10 @@ VAD_ENABLED            = True
 VAD_SPEECH_THRESHOLD   = 0.5    # 人声概率阈值（0~1），越高越严格
 VAD_MIN_SPEECH_MS      = 300    # 最短人声段，低于此值视为噪音
 VAD_MIN_SPEECH_RATIO   = 0.15   # 人声段占总音频比例下限
+WHISPER_NO_SPEECH_REJECT = 0.50 # Whisper无语音概率高于该值时，低能量短文本视为噪音
+WHISPER_LOW_ENERGY_REJECT = 0.018
+SPEECH_SEGMENT_PADDING_MS = 120  # VAD裁剪时给每个人声段保留的上下文
+DOMINANT_SPEECH_KEEP_RATIO = 0.45 # 多人/背景人声时，只保留接近主说话人能量的人声段
 
 # ==================== TTS ====================
 TTS_VOICE = "zh-CN-YunxiNeural"   # 男声；女声：zh-CN-XiaoxiaoNeural
