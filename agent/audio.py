@@ -16,6 +16,7 @@ import asyncio
 import threading
 import queue
 import time
+import re
 import numpy as np
 import whisper
 import edge_tts
@@ -195,8 +196,10 @@ class AudioModule:
         approx_samples = len(pcm_int16_bytes) // 2
         approx_duration = approx_samples / config.SAMPLE_RATE
         if approx_duration < 0.8:
+            print(f"[Audio] 自动语音段太短({approx_duration:.1f}s)，跳过")
             return False
 
+        print(f"[Audio] 收到自动语音段(source={source})，时长={approx_duration:.1f}s")
         self.is_processing_speech = True
         threading.Thread(
             target=self._transcribe_buffer,
@@ -260,6 +263,7 @@ class AudioModule:
                     return
                 samples = self._focus_dominant_speech(samples)
                 duration = len(samples) / config.SAMPLE_RATE
+                self.last_audio_duration = duration
 
             print(f"[Audio] 开始 Whisper 转写，时长={duration:.1f}s，"
                   f"能量={self.last_speech_energy:.4f}，"
@@ -362,6 +366,22 @@ class AudioModule:
             return False
         if text in {".", "。", "，", ",", "？", "?", "！", "!"}:
             return False
+        common_short_intents = {
+            "你好", "您好", "早上好", "上午好", "中午好", "下午好", "晚上好",
+            "小智", "你好小智", "再见", "拜拜", "好的", "可以", "谢谢",
+        }
+        if text in common_short_intents:
+            return (
+                self.last_speech_energy >= 0.007
+                and self.last_no_speech_prob <= 0.25
+                and self.last_vad_speech_ratio >= 0.15
+            )
+        if self._is_visual_intent_text(text):
+            return (
+                self.last_speech_energy >= 0.006
+                and self.last_no_speech_prob <= 0.30
+                and self.last_vad_speech_ratio >= 0.15
+            )
         lowered = text.lower()
         hallucinations = {h.lower() for h in config.WHISPER_HALLUCINATIONS}
         if lowered in hallucinations:
@@ -373,9 +393,28 @@ class AudioModule:
             return False
         if self.last_vad_speech_ratio < config.VAD_MIN_SPEECH_RATIO and len(text) < 8:
             return False
-        if self.last_speech_energy < 0.012 and len(text) < 10:
+        if self.last_audio_duration < 1.1 and self.last_no_speech_prob >= 0.12 and len(text) <= 4:
+            return False
+        if (self.last_speech_energy < 0.012
+                and self.last_no_speech_prob > 0.20
+                and len(text) < 10):
             return False
         return len(text) >= 2
+
+    @staticmethod
+    def _is_visual_intent_text(text: str) -> bool:
+        text = (text or "").replace(" ", "")
+        keywords = (
+            "看到什么", "看见什么", "能看到", "可以看到", "你看到",
+            "可以看", "现在可以看", "能看见", "看得到", "看到啥",
+            "画面", "镜头", "摄像头", "这是什么", "有什么",
+            "前面是什么", "周围是什么", "现在看到", "现在看见",
+            "这个商品", "这款商品", "这个东西", "这个怎么样", "这款怎么样",
+            "要不要买", "值不值得买", "值得买吗", "能买吗", "可以买",
+            "好不好", "怎么样", "买哪个", "选哪个", "推荐哪个",
+            "这个贵吗", "划算吗", "便宜吗",
+        )
+        return any(k in text for k in keywords)
 
     # -------------------- TTS：生成 mp3 发回手机 --------------------
 
@@ -468,15 +507,20 @@ class AudioModule:
         """调用 edge-tts 生成语音，返回 mp3 bytes。带重试，最多3次。"""
         if not text or not text.strip():
             return None
+        speech_text = self._prepare_tts_text(text)
         for attempt in range(max_retry):
             try:
                 buf = io.BytesIO()
 
                 async def _do():
-                    kwargs = {"voice": config.TTS_VOICE}
+                    kwargs = {
+                        "voice": config.TTS_VOICE,
+                        "rate": config.TTS_RATE,
+                        "pitch": config.TTS_PITCH,
+                    }
                     if config.TTS_PROXY:
                         kwargs["proxy"] = config.TTS_PROXY
-                    comm = edge_tts.Communicate(text, **kwargs)
+                    comm = edge_tts.Communicate(speech_text, **kwargs)
                     async for chunk in comm.stream():
                         if chunk["type"] == "audio":
                             buf.write(chunk["data"])
@@ -499,6 +543,13 @@ class AudioModule:
                     time.sleep(wait)
 
         return None
+
+    @staticmethod
+    def _prepare_tts_text(text: str) -> str:
+        """给短句增加轻微停顿，让 edge-tts 更像聊天而不是连读播报。"""
+        cleaned = re.sub(r"\s+", " ", text.strip())
+        cleaned = re.sub(r"([，,。！？!?；;])", r"\1 ", cleaned)
+        return re.sub(r"\s{2,}", " ", cleaned).strip()
 
     # -------------------- 启动 / 停止 --------------------
 

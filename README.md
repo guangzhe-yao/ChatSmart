@@ -46,7 +46,7 @@ ChatSmart 是一个基于手机摄像头和麦克风的多模态陪伴聊天系�
 ├── lib/screens/main_screen.dart       # 手机主界面：相机预览、聊天气泡、麦克风按钮
 ├── lib/screens/settings_screen.dart   # 后端 IP/端口配置与连接测试
 ├── lib/services/ws_service.dart       # WebSocket 连接、重连、收发消息
-├── lib/services/camera_service.dart   # 前后摄初始化、定时抓帧、base64 JPEG 上传
+├── lib/services/camera_service.dart   # CameraX/Flutter camera、低频分析帧、base64 JPEG 上传
 ├── lib/services/audio_service.dart    # PCM 录音、VAD、TTS 播放、打断控制
 ├── lib/models/chat_message.dart       # 聊天消息模型
 ├── assets/avatars/avatar.webp         # 手机端头像资源
@@ -77,7 +77,8 @@ ChatSmart 是一个基于手机摄像头和麦克风的多模态陪伴聊天系�
 技术栈：
 
 - Flutter / Dart
-- `camera`：前后摄预览与抓帧
+- `camera`：Flutter camera 兜底链路
+- Android CameraX：原生预览 `PreviewView` + `ImageAnalysis` 分流
 - `record`：16kHz 单声道 PCM 录音流
 - `audioplayers`：播放后端返回的 MP3 TTS
 - `web_socket_channel`：连接后端 `/ws/mobile`
@@ -87,12 +88,13 @@ ChatSmart 是一个基于手机摄像头和麦克风的多模态陪伴聊天系�
 App 侧主要职责：
 
 - 输入电脑 IP 和端口，连接 `ws://<PC_IP>:8765/ws/mobile`
-- 每隔约 1.5 秒抓取一张 JPEG 画面并上传后端
+- 屏幕预览和后端分析帧分流：手机界面保持清晰，后端只收低频压缩 JPEG
 - 支持前后摄切换，并通知后端清空旧场景上下文
 - 支持自动 VAD 和手动按住说话两种语音输入方式
 - 把用户语音以 PCM int16 / 16kHz / mono 的音频块发送给后端
 - 接收后端 `tts_audio` 并播放，同时显示聊天气泡
 - 接收 `stop_audio` 后停止旧语音，支持更自然的打断体验
+- 接收 `capture_now` 后立即补发一帧最新画面，支持视觉问答即时刷新
 - TTS 播放结束后发送 `tts_done` 回执，后端据此避免主动发言插入仍在播放的语音
 
 Android 权限：
@@ -161,6 +163,13 @@ MIMO_EMPTY_RETRY_TOKENS=1536
 
 ```bash
 export TTS_PROXY="http://127.0.0.1:7890"
+```
+
+TTS 当前默认做了轻量自然化处理：`TTS_RATE=-8%`、`TTS_PITCH=-2Hz`，并在标点后保留轻微停顿。若觉得说话太慢或太低，可以在 `.env` 中覆盖：
+
+```text
+TTS_RATE=-5%
+TTS_PITCH=+0Hz
 ```
 
 ## 启动
@@ -267,10 +276,11 @@ adb install -r build/app/outputs/flutter-apk/app-release.apk
 手机发送：
 
 ```json
-{"type":"frame","data":"<base64_jpeg>","facing":"back","seq":1,"client_ts":1710000000000}
+{"type":"frame","data":"<base64_jpeg>","facing":"back","seq":1,"client_ts":1710000000000,"native":true}
 {"type":"audio_start"}
 {"type":"audio_chunk","data":"<base64_pcm_int16_16k_mono>"}
 {"type":"audio_end"}
+{"type":"audio_utterance","source":"auto","data":"<base64_pcm_int16_16k_mono>"}
 {"type":"camera_switch","facing":"front"}
 {"type":"interrupt"}
 {"type":"tts_done"}
@@ -281,6 +291,7 @@ adb install -r build/app/outputs/flutter-apk/app-release.apk
 
 ```json
 {"type":"tts_audio","data":"<base64_mp3>","text":"..."}
+{"type":"capture_now"}
 {"type":"frame_ack","seq":1,"client_ts":1710000000000,"server_ts":1710000000100,"facing":"back"}
 {"type":"stop_audio"}
 {"type":"chat","role":"assistant","text":"..."}
@@ -289,6 +300,215 @@ adb install -r build/app/outputs/flutter-apk/app-release.apk
 {"type":"behavior","summary":"..."}
 {"type":"pong","client_ts":1710000000000,"server_ts":1710000000100}
 {"type":"error","message":"..."}
+```
+
+说明：
+
+- 自动语音模式使用 `audio_utterance` 一次性提交完整语音段，不再用 `audio_start` 长时间占住后端 listening 状态。
+- 手动长按说话仍使用 `audio_start` / `audio_chunk` / `audio_end`。
+- 后端识别到“现在看到什么 / 可以看到什么 / 你现在可以看”等视觉问题后，会下发 `capture_now`，手机端立即抓取一帧并上传，后端最多等待 `VISUAL_REFRESH_WAIT_SECONDS` 秒。
+- `frame.native=true` 表示来自 Android 原生 CameraX 分流；没有该字段时仍按普通 JPEG 帧处理。
+
+## 2026-05-11 调优交接记录
+
+这一节用于开启新对话时快速恢复上下文，记录最近一次真机调优的关键状态、坑和验证方式。
+
+### 当前总体状态
+
+- 后端主线：`ChatSmart/main.py` + `server.py` + `agent/`。
+- 手机端主线：`/home/yaoguangzhe/Desktop/GitHub/chatsmart_app`。
+- 当前模型配置：文本 `mimo-v2.5-pro`，视觉 `mimo-v2.5`。不要把视觉模型改成 `mimo-v2.5-pro`，测试中该模型不支持图片输入。
+- 手机端已通过 USB 覆盖安装到设备 `a88645fc`，最近确认安装时间为 `2026-05-11 21:06:04`。
+- 最新几处后端 TTS、视觉关键词、配置调优不需要重装 App，重启 `python3 main.py` 即可生效。
+
+### 已完成的关键改动
+
+- 手机端 CameraX 原生分流：
+  - Android 原生 `PreviewView` 负责界面预览。
+  - `ImageAnalysis` 负责后端分析帧，当前展示质量模式约 `960x720`、JPEG quality `75`。
+  - 使用 `STRATEGY_KEEP_ONLY_LATEST`，避免分析帧堆积造成延迟。
+  - CameraX 报错时 Dart 侧会 fallback 到 Flutter camera。
+- UI 覆盖层修复：
+  - `PreviewView.PERFORMANCE` 更省电但可能用 `SurfaceView` 盖住 Flutter 按钮和聊天层。
+  - 当前使用 `PreviewView.COMPATIBLE`，保证按钮、状态栏、聊天气泡正常显示。
+  - 代价是比 `PERFORMANCE` 更吃 GPU，发热会高一些。
+- 发热缓解：
+  - 预览目标降到 `1280x960`。
+  - Camera2 FPS 约束为 `15-24fps`。
+  - 当前为展示质量优先：分析帧约 `960x720`、JPEG quality `75`；常规约 `3s`，提问/启动加速约 `0.9s`，画面明显变化时会提前补帧。
+  - 仍可能比普通聊天 App 更热，因为相机预览持续运行且 `COMPATIBLE` 走 TextureView；拍视频展示时优先保证识别质量。
+- 通用日常陪伴策略：
+  - 场景已扩展为 `shopping/work/reading/leisure/home_life/exercise/outdoor/dining/transport/self`。
+  - 后摄可识别购物、工作、读书学习、休闲、居家、运动等日常状态。
+  - 工作或读书画面稳定一段时间后，会低频提醒喝水、眨眼、放松眼睛或短休息。
+  - 前摄使用 `self` 面对面策略，重点分析用户表情、视线、姿态、疲惫/低落/开心/无聊等状态。
+  - 前摄负面情绪连续出现或明显疲惫时，会温柔关怀，但不做医疗/心理诊断。
+- 视觉问答即时刷新：
+  - 后端识别视觉问题后通过 `capture_now` 请求手机立即补帧。
+  - 期望日志：`[Core] 视觉即时刷新: 收到手机即时帧 seq=... 帧龄=0.0s`。
+  - 视觉问题关键词已扩展到 `现在可以看`、`可以看`、`看到啥`、`能看见`、`看得到` 等半句识别结果。
+- 后台视觉主动搭话：
+  - 首帧若明显模糊，会暂缓主动 VLM 分析。
+  - `VISION_BLUR_THRESHOLD=15.0`，最多等待 `VISION_BLUR_WAIT_MAX_SECONDS=8.0`。
+  - 后台 VLM 结果最大处理耗时放宽到 `VISUAL_RESULT_MAX_AGE=15.0`，避免 MiMo 稍慢时整轮主动分析被丢弃。
+- MiMo 调用策略：
+  - 文本仍按 `MIMO_TIMEOUT=40`、`MIMO_MAX_RETRY=3` 保稳。
+  - 后台视觉使用 `MIMO_VISION_TIMEOUT=12`、`MIMO_VISION_MAX_RETRY=1`。
+  - 视觉问答使用 `MIMO_VISION_QUESTION_TIMEOUT=10`，展示阶段优先保证成功率和画面理解质量。
+  - 视觉 token 预算已提高：`MIMO_VISION_MIN_MAX_TOKENS=512`、`MIMO_VISION_EMPTY_RETRY_TOKENS=2048`、`VISION_QUESTION_MAX_TOKENS=512`，降低正文被 reasoning/token 预算吃掉的问题。这里是单次输出上限，不是账号总额度；不会按上限固定消耗。
+  - 若日志频繁出现 `MiMo API 重试失败 ... read timeout`，优先怀疑 MiMo 视觉服务或网络，而不是本地 CameraX 链路。
+  - 若手机即时帧已到但 MiMo 失败，后端会区分“手机没传帧”和“视觉模型失败”，不会再把模型超时误说成画面没刷新。
+  - 视觉模型失败不会阻断语音输出：用户视觉问题会先尝试最新帧 VLM；失败后走文本 LLM 兜底，并通过 `audio.speak()` 正常 TTS 播放，只是回答会基于旧上下文或明确说明暂时无法识别最新画面。
+- 自动语音链路：
+  - 手机端自动 VAD 本地确认后，用 `audio_utterance` 一次性提交完整语音。
+  - 自动模式不会让 UI 反复显示 listening，也不会长期压住后端主动发言。
+  - 手动长按仍保留流式 `audio_start/audio_chunk/audio_end`。
+- Whisper 短句过滤：
+  - 增加常见短问候白名单：`你好`、`上午好`、`下午好`、`晚上好`、`你好小智`、`小智` 等。
+  - 白名单不是裸放行，仍要求 `no_speech` 低、VAD 比例达标，并保留幻觉过滤。
+  - 视觉/商品类短句已扩展：`这个商品怎么样`、`要不要买`、`值不值得买`、`买哪个`、`推荐哪个`、`这个贵吗` 等会触发最新画面分析。
+  - 低能量、`no_speech` 高的长幻觉仍会被过滤，例如字幕、片尾、乱码或远场背景声。
+- 主说话人聚焦：
+  - 后端用 Silero VAD 找人声段，再按段能量保留更接近麦克风的主说话人片段。
+  - 日志中 `主说话人聚焦: 5.0s → 1.4s` 是预期行为，不代表丢失整段语音。
+- TTS 节奏：
+  - `edge-tts` 增加 `TTS_RATE`、`TTS_PITCH` 配置。
+  - 默认 `TTS_RATE=-8%`、`TTS_PITCH=-2Hz`，并在标点后做轻微停顿整理。
+  - 修改 TTS 参数只需重启后端，不需要重装手机端。
+
+### 最近真机日志结论
+
+- 主动搭话已经成功触发：
+
+```text
+[Core] 小智主动(back): 屏幕上的MiMo API代码挺清晰的，今天又要折腾代码啦？
+```
+
+- 视觉即时帧链路已经成功：
+
+```text
+[Core] 视觉即时刷新: 收到手机即时帧 seq=23 帧龄=0.0s
+```
+
+- 视觉识别整体可用：
+  - 笔记本代码界面识别准确。
+  - 机器人机械臂、仿人手、手掌手腕特写均能被 MiMo 识别。
+- 仍有小瑕疵：
+  - Whisper 可能把“小智”识别为“小吃”，对话层目前能纠正，但后续可加文本归一化。
+  - Whisper 可能把半句话识别成“你现在可以看”，已通过视觉关键词兜底。
+  - MiMo 视觉偶发 read timeout，会导致某一轮后台 VLM 跳过，或视觉问答先等到超时再兜底回复。
+  - MiMo 偶发空正文或截断 JSON。后端已默认关闭 thinking、提高视觉 token 预算，并丢弃 `{"desc":"` 这类截断片段，避免污染当前场景。
+  - `帧龄=9.7s` 这类日志可能出现在后台主动分析中，通常是 VLM 处理耗时，不代表手机端没有新帧；视觉问答要看 `收到手机即时帧`。
+
+### 测试时重点观察
+
+启动后端：
+
+```bash
+cd /home/yaoguangzhe/Desktop/GitHub/ChatSmart
+python3 main.py
+```
+
+重点看这些日志：
+
+```text
+[Server] 手机客户端已连接 ✓
+[Core] 融合上下文:
+[Core] 小智主动
+[Audio] 识别到: 下午好
+[Core] 视觉即时刷新: 收到手机即时帧
+[Vision] 场景分析失败: MiMo API 重试失败 ... read timeout=10
+```
+
+判断口径：
+
+- 如果出现 `收到手机即时帧` 且 `帧龄=0.xs`，说明手机端 CameraX 到后端帧链路正常。
+- 如果出现 `视觉即时刷新失败(已拿到最新手机帧，但视觉模型暂时失败...)`，说明画面已经到后端，失败点在云端视觉模型调用或返回内容。
+- 如果视觉问答仍慢，优先看是否有 MiMo read timeout；这类问题主要影响“看图回答”的准确性和延迟，不会直接阻断 TTS 输出。
+- 如果没有主动搭话，先看是否有有效 `融合上下文`，再看是否处于用户回合冷却、TTS 播放中或 VLM 超时。
+- 如果真实短问候被过滤，看对应 `energy`、`VAD人声比`、`no_speech`，短句白名单要求能量和 VAD 达标。
+
+### 视觉失败定位口径
+
+当前日志可以按以下方式判断问题来源：
+
+- `收到手机即时帧 seq=... 帧龄=0.0s/0.1s`：手机 CameraX、WebSocket、后端帧接收正常。
+- `Read timed out (read timeout=10/12)`：HTTP 请求已经发往 MiMo，等待响应超时，常见原因是云端排队/推理慢、网络抖动、DNS/TLS 链路慢、图片请求体较大或服务端临时不稳定。
+- `MiMo API 返回空正文`：接口有响应，但 `content` 为空，通常和 reasoning/token 预算或模型输出策略有关；当前已通过关闭 thinking 和提高 token 预算缓解。
+- `JSON解析失败，丢弃截断JSON片段`：模型返回了不完整 JSON，后端会丢弃本轮结果，不再把半截 JSON 写入场景记忆。
+- `视觉即时刷新失败(...视觉模型...)` 后仍有 `小智回应` 和 `TTS生成完成`：说明兜底文本回复与语音输出正常。
+
+稳定性优化方向：
+
+- 保持手机端低频传分析帧，只在用户问画面时用 `capture_now` 抢一帧，避免发热。
+- 对 MiMo 视觉做熔断：连续超时后短时间内暂停后台 VLM，只保留用户主动视觉问答。
+- 增加备用视觉 Provider 或本地轻量图像摘要模型，MiMo 超时时至少能给出粗粒度描述。
+- 记录 `vision_ms`、`llm_ms`、`core_ms` 到 CSV，按真实日志判断是网络、视觉模型、文本模型还是 TTS 慢。
+
+### PPT 大纲素材：当前功能总结
+
+后续编写 PPT 时，可直接按以下结构展开：
+
+1. 项目目标：构建一个运行在手机端采集、PC 后端推理的多模态日常陪伴助手，实现“能看、能听、会主动聊天”。
+2. 总体架构：Flutter Android App + CameraX 原生预览/ImageAnalysis 分流 + FastAPI/WebSocket 后端 + MiMo/Whisper/Silero/edge-tts 多模型协同。
+3. 视觉能力：后摄识别环境、商品、工作桌面、阅读学习、居家、运动等场景；前摄识别用户表情、视线、疲惫/低落/开心等状态。
+4. 听觉能力：手机端本地 VAD 收完整段，后端 Silero VAD 二次确认，Whisper STT 转写，并过滤字幕、片尾、低能量幻觉。
+5. 对话能力：用户问答优先、主动搭话、生活关怀、购物建议、学习工作提醒、面对面情绪陪伴。
+6. 实时交互：视觉问题触发 `capture_now` 即时补帧，绕过后台轮询旧画面，尽量保证“问的时候看当前画面”。
+7. 性能与功耗：原生预览和分析帧分离，手机界面保持清晰，后端只收低频压缩帧；稳定画面降频，移动/提问时加速。
+8. 稳定性设计：TTS 播放状态回执、用户回合冷却、主动话术防抢话、视觉超时兜底、截断 JSON 防污染、延迟指标 CSV。
+9. 当前效果：真机已能主动搭话、识别代码桌面/机器人/手掌等画面，语音短句和视觉问答链路可用。
+10. 局限与改进：MiMo 视觉偶发超时、TTS 仍偏合成音、ASR 对短句/轻声仍有误识别；后续可加备用视觉模型、MiMo ASR、端到端延迟统计和更细的功耗评估。
+
+### 已知坑
+
+- `chatsmart_app` 目前不是 git 仓库，不能直接在该目录跑 CodeRabbit uncommitted review。
+- CodeRabbit CLI 已安装在 `~/.local/bin/coderabbit`，但当前未登录；需要浏览器认证后才能跑：
+
+```bash
+cd /home/yaoguangzhe/Desktop/GitHub/ChatSmart
+~/.local/bin/coderabbit auth login --agent
+~/.local/bin/coderabbit review --agent -t uncommitted
+```
+
+- `py_compile` / `compileall` 可能生成 `__pycache__` 改动，检查后需要清理，避免污染 git 状态：
+
+```bash
+git checkout -- __pycache__ agent/__pycache__ 2>/dev/null || true
+```
+
+- `flutter` 不一定在 PATH，建议使用完整路径：
+
+```bash
+/home/yaoguangzhe/flutter/bin/flutter analyze
+/home/yaoguangzhe/flutter/bin/flutter build apk --debug
+```
+
+- Android Gradle 可能提示 compileSdk 与 AGP 版本警告，目前只是 warning，`compileDebugKotlin` 能通过。
+
+### 当前可直接使用的检查命令
+
+```bash
+cd /home/yaoguangzhe/Desktop/GitHub/ChatSmart
+PYTHONDONTWRITEBYTECODE=1 python3 -m py_compile config.py server.py agent/audio.py agent/core.py agent/llm_client.py agent/vision.py
+
+cd /home/yaoguangzhe/Desktop/GitHub/chatsmart_app
+/home/yaoguangzhe/flutter/bin/flutter analyze
+
+cd /home/yaoguangzhe/Desktop/GitHub/chatsmart_app/android
+./gradlew :app:compileDebugKotlin
+
+cd /home/yaoguangzhe/Desktop/GitHub/chatsmart_app
+/home/yaoguangzhe/flutter/bin/flutter build apk --debug
+adb install -r build/app/outputs/flutter-apk/app-debug.apk
+```
+
+### 新对话建议起手上下文
+
+可以直接告诉新对话：
+
+```text
+请先阅读 README.md 的 “2026-05-11 调优交接记录”。当前系统是 ChatSmart 后端 + Flutter Android 手机端；手机端已接 CameraX 原生预览与 ImageAnalysis 分流，自动语音用 audio_utterance，视觉问答通过 capture_now 即时补帧。当前重点是继续真机日志分析、降低发热、减少 MiMo 视觉 timeout、优化 ASR 和 TTS 自然度。
 ```
 
 ## 验证
@@ -351,6 +571,17 @@ python test_mobile_ws.py
 - 已完成：TTS 打断策略收紧，后端区分自动/手动 `audio_start`，自动噪声不能打断正在生成或播放的 TTS；同时修复手机重连时旧连接清空 TTS 回调导致“有气泡没声音”的风险。
 - 已完成：手机端功耗优化，摄像头从高分辨率降到中等分辨率，快速抓帧间隔调整到约 1 秒、稳定后约 3 秒，降低长时间测试发热。
 - 已完成：修复自动/手动语音来源写反的问题，自动模式彻底移除流式 `audio_start`，环境声即使误触发本地候选，也只会在完整段提交后由后端 VAD 丢弃，不再让后端和手机 UI 反复进入 listening。
+- 已完成：CameraX 原生预览与分析帧分流，手机界面用原生预览，后端收低频压缩分析帧；异常时 fallback 到 Flutter camera。
+- 已完成：视觉问答后端主动补帧，新增 `capture_now` 协议，用户问画面时手机立即上传最新帧。
+- 已完成：TTS 自然度轻量优化，支持 `TTS_RATE`、`TTS_PITCH`，默认放慢并稍微压低音高。
+- 已完成：通用日常陪伴场景扩展，支持购物、工作、阅读学习、休闲、居家、运动、前摄面对面等不同主动对话策略。
+- 已完成：生活关怀触发，持续工作/读书/运动时低频提醒喝水、休息眼睛、换姿势或注意安全。
+- 已完成：前摄情绪陪伴增强，能结合疲惫、低落、开心、无聊、打招呼等状态自然回应，且不做医疗/心理诊断。
+- 已完成：视觉失败兜底与日志口径优化，手机帧已到但 MiMo 超时时不再误报为画面没刷新，文本回复与 TTS 仍可正常输出。
+- 已完成：视觉 JSON 解析防污染，丢弃截断 JSON/空 desc，避免 `{"desc":"` 这类片段写入场景上下文。
+- 已完成：PPT 大纲素材沉淀，README 已补充项目目标、架构、视觉/听觉/对话/实时性/功耗/稳定性与局限改进。
+- 已完成：展示质量模式调优，提高手机端分析帧到约 `960x720/JPEG 75`，后端重编码 `FRAME_QUALITY=80`，MiMo 视觉输出预算和超时上限提高。
+- 已完成：新对话交接记录，详见“2026-05-11 调优交接记录”。
 - 已完成：新对话前最终检查与安装，后端 `py_compile`、Flutter `analyze`、Debug APK 构建均通过，并已通过 USB 覆盖安装到设备 `a88645fc`。
 
 ## 待优化清单
@@ -405,6 +636,13 @@ python test_mobile_ws.py
 | 2026-05-10 | 降低手机发热 | 已完成 | 摄像头改中等分辨率，抓帧从 0.7/2.2 秒调整到 1.0/3.0 秒 |
 | 2026-05-10 | 重构自动语音协议 | 已完成 | 自动模式不再发 `audio_start`，改为 `audio_utterance` 一次性提交完整语音段；手动长按保留流式链路 |
 | 2026-05-10 | 新对话前最终检查 | 已完成 | 后端编译、Flutter 分析和 APK 构建通过；已通过 `adb install -r` 覆盖安装到设备 `a88645fc` |
+| 2026-05-11 | CameraX 原生分流 | 已完成 | Android 原生 `PreviewView` + `ImageAnalysis`；UI 改用 `COMPATIBLE` 避免 SurfaceView 盖住 Flutter 控件 |
+| 2026-05-11 | 视觉问答即时补帧 | 已完成 | 新增后端 `capture_now` 消息，视觉问题会请求手机立即上传新帧 |
+| 2026-05-11 | 语音和 TTS 体验微调 | 已完成 | 常见短问候白名单、视觉半句关键词、`TTS_RATE/TTS_PITCH` 自然化配置 |
+| 2026-05-11 | 新对话交接文档 | 已完成 | README 增加“2026-05-11 调优交接记录”，汇总状态、坑、日志口径和检查命令 |
+| 2026-05-11 | 通用日常陪伴策略 | 已完成 | 扩展工作、阅读、休闲、居家、运动、面对面等场景；加入喝水/休息/情绪陪伴触发 |
+| 2026-05-11 | 视觉失败兜底与文档沉淀 | 已完成 | 区分手机帧未到和 MiMo 视觉失败；截断 JSON 不再污染上下文；README 补充 PPT 大纲素材 |
+| 2026-05-11 | 展示质量模式调优 | 已完成 | 单次视觉 token 上限、超时、JPEG 质量和分析帧尺寸提高，优先保证拍视频展示识别效果 |
 
 后续记录模板：
 

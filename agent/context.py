@@ -55,18 +55,20 @@ class MultiModalContext:
         """
         parts = []
 
-        # 用户状态（前摄时包含情绪）
-        if self.facing == "front" and self.emotion != "neutral":
-            status = f"表情:{self.emotion_desc or self.emotion}"
+        # 用户状态（前摄时只关注用户本人，避免拿背景物体主动搭话）
+        if self.facing == "front":
+            status = f"表情:{self.emotion_desc or self.emotion or 'neutral'}"
+            if self.scene_desc:
+                status += f", 状态:{self.scene_desc}"
             if self.emotion_trend:
                 status += f", 趋势:{self.emotion_trend}"
             parts.append(f"[用户状态] {status}")
-
-        # 环境信息
-        env = f"场景:{self.scene_type}, 画面:{self.scene_desc}"
-        if self.audio_environment:
-            env += f", 环境声:{self.audio_environment}"
-        parts.append(f"[环境信息] {env}")
+        else:
+            # 环境信息
+            env = f"场景:{self.scene_type}, 画面:{self.scene_desc}"
+            if self.audio_environment:
+                env += f", 环境声:{self.audio_environment}"
+            parts.append(f"[环境信息] {env}")
 
         # 行为序列
         parts.append(f"[行为序列] {self.behavior_summary}")
@@ -90,7 +92,7 @@ class MultiModalContext:
         parts = []
 
         # 视觉上下文
-        if self.scene_desc:
+        if self.scene_desc and self.facing != "front":
             parts.append(f"画面:{self.scene_desc}")
         if self.intent:
             parts.append(f"用户意图:{self.intent}")

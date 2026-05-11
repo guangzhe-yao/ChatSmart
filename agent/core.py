@@ -39,6 +39,8 @@ class AgentCore:
         self._last_user_turn_time = 0.0
         self._metric_lock = threading.Lock()
         self._metrics_path = Path("logs/interaction_metrics.csv")
+        self._mobile_capture_callback = None
+        self._last_visual_refresh_error = ""
 
         # UI事件队列：(role, text)
         # role: "user" | "assistant" | "system"
@@ -48,6 +50,10 @@ class AgentCore:
         self.audio.set_speech_callback(self._on_user_speech)
 
         print("[Core] 初始化完成 ✓")
+
+    def set_mobile_capture_callback(self, callback):
+        """注册一个线程安全回调，用于请求手机客户端立即抓取最新视觉帧。"""
+        self._mobile_capture_callback = callback
 
     # -------------------- 启动 / 停止 --------------------
 
@@ -102,6 +108,10 @@ class AgentCore:
         if frame is None:
             time.sleep(2)
             return
+        if self.vision.should_wait_for_clear_frame():
+            print(f"[Core] 首帧仍在对焦/模糊，暂缓主动VLM分析 sharpness={self.vision.current_sharpness:.1f}")
+            time.sleep(1)
+            return
         motion, stable_seconds = self.vision.get_motion_state()
         analysis_age = time.time() - self.vision.current_scene_time if self.vision.current_scene_time else 999.0
         if (not self.vision.is_frame_stable_enough()
@@ -116,8 +126,13 @@ class AgentCore:
             print("[Core] 后台VLM繁忙或失败，本轮主动分析跳过")
             time.sleep(config.SCENE_INTERVAL_ACTIVE)
             return
-        if facing != self.vision.current_facing:
-            print("[Core] 场景分析期间切换了摄像头，丢弃本轮上下文")
+        if not self.vision.is_current_snapshot(
+                frame_seq,
+                facing,
+                snapshot_time=frame_time,
+                max_seq_lag=10,
+                max_age=config.VISUAL_RESULT_MAX_AGE):
+            print("[Core] 场景分析结果已过期或摄像头已切换，丢弃本轮上下文")
             time.sleep(1)
             return
 
@@ -128,8 +143,8 @@ class AgentCore:
             strategy = config.SCENE_STRATEGIES.get(
                 scene_type, config.SCENE_STRATEGIES["indoor"])
         else:
-            strategy = config.SCENE_STRATEGIES["indoor"]
-            scene_type = "indoor"
+            strategy = config.SCENE_STRATEGIES["self"]
+            scene_type = "self"
 
         # Step3: 变化检测 + 行为记录
         scene_changed = self.vision.has_scene_changed(scene_desc)
@@ -147,6 +162,10 @@ class AgentCore:
         emotion = self.vision.current_emotion
         if facing == "front":
             self.memory.record_emotion(emotion)
+
+        lifestyle_care = self._get_lifestyle_care(facing, scene_type, stable_seconds)
+        if lifestyle_care:
+            intent = self._merge_intent(intent, lifestyle_care)
 
         # Step6: 多模态融合 → 组装 MultiModalContext
         ctx = self._build_base_context(
@@ -180,6 +199,7 @@ class AgentCore:
             self.dialogue.should_speak_proactively(strategy, scene_changed)
             or emotion_care
             or attention_trigger
+            or bool(lifestyle_care)
         )
 
         if not should_speak:
@@ -219,7 +239,8 @@ class AgentCore:
 
         visual_question = self._is_visual_question(user_text)
         vision_start = time.time()
-        refreshed_visual = self._refresh_visual_context_if_needed(user_text)
+        direct_visual_answer = self._refresh_visual_context_if_needed(user_text)
+        refreshed_visual = bool(direct_visual_answer)
         vision_ms = int((time.time() - vision_start) * 1000) if visual_question else 0
 
         intent = ""
@@ -227,24 +248,39 @@ class AgentCore:
             if refreshed_visual:
                 intent = "用户正在询问当前画面，请直接基于最新画面回答，不要寒暄，不要沿用旧场景。"
             else:
-                intent = "用户正在询问当前画面，但最新画面刷新失败，请说明当前只能根据已有画面判断。"
+                reason = self._last_visual_refresh_error or "最新画面暂时没有识别成功"
+                intent = (
+                    f"用户正在询问当前画面，但{reason}。"
+                    "请说明暂时只能根据已有画面判断，不要说手机画面没刷新，除非确实没拿到新帧。"
+                )
 
         # 组装被动回应的多模态上下文
+        strategy = config.SCENE_STRATEGIES.get(
+            self.vision.current_scene_type,
+            config.SCENE_STRATEGIES["indoor"],
+        )
+        if self.vision.current_facing == "front":
+            strategy = config.SCENE_STRATEGIES["self"]
         ctx = self._build_base_context(
             user_text=user_text,
             speech_duration=self.audio.last_audio_duration,
             speech_energy=self.audio.last_speech_energy,
             intent=intent,
+            style=strategy["style"],
         )
 
-        try:
-            llm_start = time.time()
-            response = self.dialogue.generate_response_fused(ctx)
-            llm_ms = int((time.time() - llm_start) * 1000)
-        except Exception as e:
-            print(f"[Core] 回应生成异常: {e}")
-            response = ""
+        if visual_question and direct_visual_answer:
+            response = direct_visual_answer
             llm_ms = 0
+        else:
+            try:
+                llm_start = time.time()
+                response = self.dialogue.generate_response_fused(ctx)
+                llm_ms = int((time.time() - llm_start) * 1000)
+            except Exception as e:
+                print(f"[Core] 回应生成异常: {e}")
+                response = ""
+                llm_ms = 0
 
         if not response:
             response = "嗯？再说一遍好吗？"  # 兜底话术，避免静默
@@ -276,8 +312,13 @@ class AgentCore:
         text = (text or "").lower().replace(" ", "")
         keywords = (
             "看到什么", "看见什么", "能看到", "可以看到", "你看到",
+            "可以看", "现在可以看", "能看见", "看得到", "看到啥",
             "画面", "镜头", "摄像头", "我在哪", "这是什么", "有什么",
             "前面是什么", "周围是什么", "现在看到", "现在看见",
+            "这个商品", "这款商品", "这个东西", "这个怎么样", "这款怎么样",
+            "要不要买", "值不值得买", "值得买吗", "能买吗", "可以买",
+            "好不好", "怎么样", "买哪个", "选哪个", "推荐哪个",
+            "这个贵吗", "划算吗", "便宜吗",
         )
         return any(k in text for k in keywords)
 
@@ -286,28 +327,34 @@ class AgentCore:
         用户问“现在看到什么”时，不能只用后台 scene_loop 的旧结果。
         这里同步消费最新手机帧，保证被动回答基于提问时刻附近的画面。
         """
+        self._last_visual_refresh_error = ""
         if not self._is_visual_question(user_text):
             return False
 
         frame, facing, frame_seq, frame_time = self.vision.get_frame_snapshot()
+        initial_seq = frame_seq
+        self._request_mobile_capture_now()
+        fresh = self._wait_for_fresh_visual_frame(initial_seq)
+        if fresh is not None:
+            frame, facing, frame_seq, frame_time = fresh
+
         if frame is None:
+            self._last_visual_refresh_error = "暂时没有收到手机画面"
             print("[Core] 视觉即时刷新: 暂无手机帧，沿用旧上下文")
             return False
 
         age = time.time() - frame_time if frame_time else 999.0
         if age > config.VISUAL_QUESTION_MAX_FRAME_AGE:
-            print(f"[Core] 视觉即时刷新: 最新帧过旧({age:.1f}s)，等待下一帧")
-            time.sleep(0.6)
-            frame, facing, frame_seq, frame_time = self.vision.get_frame_snapshot()
-            age = time.time() - frame_time if frame_time else 999.0
-            if frame is None or age > config.VISUAL_QUESTION_MAX_FRAME_AGE:
-                print("[Core] 视觉即时刷新: 没拿到足够新的手机帧，沿用旧上下文")
-                return False
-        print(f"[Core] 视觉即时刷新: 用户询问画面，使用最新帧 摄={facing} 帧龄={age:.1f}s")
-        scene_desc = self.vision.analyze_scene(frame, facing)
-        if not scene_desc:
-            print("[Core] 视觉即时刷新失败，沿用旧上下文")
+            self._last_visual_refresh_error = "手机新帧没有及时返回"
+            print(f"[Core] 视觉即时刷新: 最新帧过旧({age:.1f}s)，已请求手机抓帧但未及时返回")
             return False
+        print(f"[Core] 视觉即时刷新: 用户询问画面，使用最新帧 摄={facing} 帧龄={age:.1f}s")
+        scene_desc, answer = self.vision.answer_visual_question(frame, facing, user_text)
+        if not scene_desc or not answer:
+            reason = self.vision.last_visual_error or "视觉模型未返回有效内容"
+            self._last_visual_refresh_error = f"已拿到最新手机帧，但视觉模型暂时失败：{reason}"
+            print(f"[Core] 视觉即时刷新失败({reason})，沿用旧上下文")
+            return ""
         if facing == "back":
             self.vision.update_scene_type(scene_desc)
         else:
@@ -317,7 +364,27 @@ class AgentCore:
         self.vision.update_last_scene(scene_desc)
         self.memory.record_behavior(scene_desc)
         print(f"[Core] 视觉即时刷新完成: 场景={scene_desc[:28]} 变化={'是' if scene_changed else '否'}")
-        return True
+        return answer
+
+    def _request_mobile_capture_now(self):
+        callback = self._mobile_capture_callback
+        if callback is None:
+            return
+        try:
+            callback()
+        except Exception as e:
+            print(f"[Core] 请求手机即时抓帧失败: {e}")
+
+    def _wait_for_fresh_visual_frame(self, min_seq: int):
+        deadline = time.time() + config.VISUAL_REFRESH_WAIT_SECONDS
+        while time.time() < deadline:
+            frame, facing, frame_seq, frame_time = self.vision.get_frame_snapshot()
+            age = time.time() - frame_time if frame_time else 999.0
+            if frame is not None and frame_seq > min_seq and age <= config.VISUAL_QUESTION_MAX_FRAME_AGE:
+                print(f"[Core] 视觉即时刷新: 收到手机即时帧 seq={frame_seq} 帧龄={age:.1f}s")
+                return frame, facing, frame_seq, frame_time
+            time.sleep(0.05)
+        return None
 
     def _build_base_context(self, **overrides) -> MultiModalContext:
         """从子模块读取共有字段，构建基础 MultiModalContext。overrides 会覆盖默认值。"""
@@ -357,6 +424,29 @@ class AgentCore:
             return "有背景声"
         return ""
 
+    # -------------------- 辅助：生活场景主动陪伴 --------------------
+
+    def _get_lifestyle_care(self, facing: str, scene_type: str,
+                            stable_seconds: float) -> str:
+        """工作/阅读等长期稳定场景下，给低频、轻量的陪伴提醒。"""
+        if facing != "back":
+            return ""
+        if self.dialogue.seconds_since_last_spoke() < config.LIFESTYLE_CARE_INTERVAL:
+            return ""
+        if scene_type == "work" and stable_seconds >= config.WORK_REST_STABLE_SECONDS:
+            return "用户已经持续工作一会儿，轻轻提醒喝水、眨眼或休息一下，不要催促。"
+        if scene_type == "reading" and stable_seconds >= config.READING_REST_STABLE_SECONDS:
+            return "用户已经持续读书学习一会儿，像自习搭子一样提醒放松眼睛或换个姿势。"
+        if scene_type == "exercise" and stable_seconds >= 45:
+            return "用户可能正在运动，轻快提醒补水、注意安全、量力而行。"
+        return ""
+
+    @staticmethod
+    def _merge_intent(intent: str, hint: str) -> str:
+        if not intent:
+            return hint
+        return f"{intent}；{hint}"
+
     # -------------------- 辅助：情绪驱动关怀 --------------------
 
     def _should_emotion_care(self, facing: str) -> bool:
@@ -368,7 +458,11 @@ class AgentCore:
             return False
         if self.dialogue.seconds_since_last_spoke() < config.EMOTION_CARE_INTERVAL:
             return False
-        return self.memory.get_recent_negative_count() >= 3
+        if self.memory.get_recent_negative_count() >= config.EMOTION_CARE_NEGATIVE_COUNT:
+            return True
+        tired_words = ("累", "疲惫", "困", "倦", "没精神", "皱眉", "低头", "发呆")
+        state_text = f"{self.vision.current_scene_desc}{self.vision.current_emotion_desc}"
+        return any(word in state_text for word in tired_words)
 
     def _in_user_turn_cooldown(self) -> bool:
         if self._last_user_turn_time <= 0:

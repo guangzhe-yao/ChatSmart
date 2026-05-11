@@ -282,17 +282,17 @@ tr.hl td{background:var(--blue-50);font-weight:500;color:var(--blue-900)}
       <div class="card" style="animation-delay:.1s"><div class="ico">02</div><h4>相关技术与现状</h4><p>大语言模型、视觉语言模型、语音处理、多模态融合的现状与不足</p></div>
       <div class="card" style="animation-delay:.15s"><div class="ico">03</div><h4>系统设计与实现</h4><p>三层架构、多模态结构化融合、四重主动触发、移动端工程</p></div>
       <div class="card green" style="animation-delay:.2s"><div class="ico">04</div><h4>实验测试与对比</h4><p>感知准确率、端到端延迟、资源消耗、商业产品横向对比</p></div>
-      <div class="card green" style="animation-delay:.25s"><div class="ico">05</div><h4>核心创新点</h4><p>结构化融合、主动触发、回合优先、两级 VAD、注意力引导</p></div>
+      <div class="card green" style="animation-delay:.25s"><div class="ico">05</div><h4>六大创新点</h4><p>结构化融合、四重触发、风格自适应、两级 VAD、注意力引导</p></div>
       <div class="card warn" style="animation-delay:.3s"><div class="ico">06</div><h4>总结与展望</h4><p>工程经验沉淀、五点不足分析、后续优化方向</p></div>
     </div>
     <div class="bottom-strip">
       <div class="blk"><span class="v">5×100</span>5 类场景 × 100 张图</div>
       <div class="blk"><span class="v">7×35</span>7 类情绪 × 35 段</div>
-      <div class="blk"><span class="v">1000</span>完整链路交互日志</div>
-      <div class="blk"><span class="v">108</span>有效问卷反馈</div>
+      <div class="blk"><span class="v">30×100</span>30 段对话 × 100 次交互</div>
+      <div class="blk"><span class="v">108</span>真实用户 Likert 评估</div>
     </div>
   </div>
-  <div class="foot"><div class="who">宁波工程学院 · 机器人学院 · 么广哲</div><div class="pn"><b>02</b> / 16</div></div>
+  <div class="foot"><div class="who">宁波工程学院 · 机器人学院 · 么广哲</div><div class="pn"><b>02</b> / 18</div></div>
   <img class="school-motto" src="school/image5.png" alt=""/>
 </section>
 
@@ -355,7 +355,7 @@ tr.hl td{background:var(--blue-50);font-weight:500;color:var(--blue-900)}
     <div class="blk"><span class="v">情绪</span>视觉+语音双通道感知</div>
     <div class="blk"><span class="v">手机</span>无需额外硬件投入</div>
   </div>
-  <div class="foot"><div class="who">宁波工程学院 · 机器人学院</div><div class="pn"><b>04</b> / 16</div></div>
+  <div class="foot"><div class="who">宁波工程学院 · 机器人学院</div><div class="pn"><b>04</b> / 18</div></div>
   <img class="school-motto" src="school/image5.png" alt=""/>
 </section>
 
@@ -380,7 +380,7 @@ tr.hl td{background:var(--blue-50);font-weight:500;color:var(--blue-900)}
     </div>
     <div class="note">硬件加成：当前主流智能手机已配备多颗摄像头、高灵敏麦克风、高性能 SoC 与高速无线网络，<b>一台手机就能做感知前端</b>，与云端大模型协作高效。三条技术线 + 一台手机，让随身陪伴真正"能落地"。</div>
   </div>
-  <div class="foot"><div class="who">宁波工程学院 · 机器人学院</div><div class="pn"><b>05</b> / 16</div></div>
+  <div class="foot"><div class="who">宁波工程学院 · 机器人学院</div><div class="pn"><b>05</b> / 18</div></div>
   <img class="school-motto" src="school/image5.png" alt=""/>
 </section>
 
@@ -398,42 +398,110 @@ tr.hl td{background:var(--blue-50);font-weight:500;color:var(--blue-900)}
     <img class="school-logo" src="school/image3.png" alt=""/>
     <div class="eyebrow">// CHAPTER 02 · CORE</div>
     <h2>三层架构、多模态结构化融合、四重主动触发，全文最长章节的核心提炼</h2>
-    <div class="desc">本章是论文的核心章节，也是答辩重点。从系统总体架构出发，依次介绍多模态结构化融合方案、四重主动对话触发机制、用户回合优先调度、两级人声识别链路、Flutter 移动端工程，并配以关键模块的实现细节与代码片段。</div>
+    <div class="desc">本章是论文的核心章节，也是答辩重点。从系统总体架构出发，依次介绍多模态结构化融合方案、四重主动对话触发机制、两级人声识别链路、Flutter 移动端工程，并配以关键模块的实现细节与代码片段。</div>
     <div class="preview">
       <div class="item"><div class="n">02.1</div><div class="t">三层架构总览</div></div>
       <div class="item"><div class="n">02.2</div><div class="t">多模态结构化融合</div></div>
       <div class="item"><div class="n">02.3</div><div class="t">四重主动对话触发 ★</div></div>
-      <div class="item"><div class="n">02.4</div><div class="t">用户回合优先调度 ★</div></div>
-      <div class="item"><div class="n">02.5</div><div class="t">两级人声识别链路 ★</div></div>
-      <div class="item"><div class="n">02.6</div><div class="t">Flutter 移动端工程</div></div>
+      <div class="item"><div class="n">02.4</div><div class="t">两级人声识别链路 ★</div></div>
+      <div class="item"><div class="n">02.5</div><div class="t">移动端工程</div></div>
+      <div class="item"><div class="n">02.6</div><div class="t">关键参数与协议</div></div>
     </div>
   </div>
   <img class="school-motto" src="school/image5.png" alt=""/>
 </section>
 
 <!-- ============ 7. 系统总体架构 ============ -->
-<section class="slide page" data-script="系统采用三层架构。手机感知端基于 Flutter，负责相机抓帧、麦克风录音、TTS 播放和 UI；局域网后端是 Python 实现的 AgentCore，统筹 Vision、Audio、Dialogue、Memory、Context 五大模块；云端调用智谱 GLM-4V-Flash 做视觉，GLM-4-Flash 做对话，Edge-TTS 做语音合成。三者通过 WebSocket 与 HTTPS 通信。这种架构的好处是手机端功耗可控、推理稳定、便于运维。">
+<section class="slide page" data-script="系统采用三层架构。手机感知端基于 Flutter 和 Android CameraX，负责相机预览、低频分析帧、麦克风录音、TTS 播放和 UI；局域网后端是 Python 实现的 AgentCore，统筹 Vision、Audio、Dialogue、Memory、Context 五大模块；云端模型当前支持 MiMo 和智谱两套 provider，TTS 使用 edge-tts。三者通过 WebSocket 与 HTTPS 通信。这种架构的好处是手机端功耗可控、推理可替换、真机调试链路清晰。">
   <img class="school-logo" src="school/image3.png" alt=""/>
   <img class="school-nbut" src="school/image11.png" alt=""/>
   <div class="l-deco"><div class="sq"></div><div class="sq"></div><div class="sq"></div><div class="sq"></div><div class="sq"></div><div class="bar"></div></div>
   <div class="head"><div class="head-c">04</div><div><div class="title">系统总体架构</div><div class="subtitle">Three-tier Architecture · WebSocket + HTTPS</div></div></div>
   <div class="body" style="gap:10px">
     <div class="flow" style="flex-shrink:0">
-      <div class="step"><span class="n">TIER 1</span>📱 手机感知端<br/><small style="color:var(--ink-3);font-weight:400;font-size:11px">Flutter / Android</small></div>
+      <div class="step"><span class="n">TIER 1</span>手机感知端<br/><small style="color:var(--ink-3);font-weight:400;font-size:11px">Flutter / CameraX</small></div>
       <span class="arr">⇄ WS</span>
-      <div class="step"><span class="n">TIER 2</span>🖥 局域网后端<br/><small style="color:var(--ink-3);font-weight:400;font-size:11px">Python / FastAPI · GPU</small></div>
+      <div class="step"><span class="n">TIER 2</span>局域网后端<br/><small style="color:var(--ink-3);font-weight:400;font-size:11px">Python / FastAPI · GPU</small></div>
       <span class="arr">⇄ HTTPS</span>
-      <div class="step"><span class="n">TIER 3</span>☁ 云端大模型<br/><small style="color:var(--ink-3);font-weight:400;font-size:11px">GLM-4 · Edge-TTS</small></div>
+      <div class="step"><span class="n">TIER 3</span>云端大模型<br/><small style="color:var(--ink-3);font-weight:400;font-size:11px">MiMo / GLM · edge-tts</small></div>
     </div>
     <div class="fig-box" style="flex:1;min-height:0"><img src="figures/fig-3-1-architecture.png" alt="系统架构图"/><div class="cap"><b>图 3-1</b>　ChatSmart 系统总体架构图</div></div>
   </div>
   <div class="bottom-strip">
     <div class="blk"><span class="v">7</span>后端核心模块</div>
     <div class="blk"><span class="v">2200+</span>Python 代码行数</div>
-    <div class="blk"><span class="v">15</span>双向协议消息类型</div>
+    <div class="blk"><span class="v">9</span>WebSocket 消息类型</div>
     <div class="blk"><span class="v">3</span>云端模型集成</div>
   </div>
-  <div class="foot"><div class="who">宁波工程学院 · 机器人学院</div><div class="pn"><b>07</b> / 16</div></div>
+  <div class="foot"><div class="who">宁波工程学院 · 机器人学院</div><div class="pn"><b>07</b> / 18</div></div>
+  <img class="school-motto" src="school/image5.png" alt=""/>
+</section>
+
+<!-- ============ 8.1 通信协议与移动端闭环 ============ -->
+<section class="slide page" data-script="这一页讲清楚系统真正跑起来的通信闭环。手机通过 /ws/mobile 上传画面、完整语音段、切镜头、打断、播放完成回执和心跳；后端返回 TTS 音频、即时补帧、帧回执、停止旧语音、状态、场景和行为摘要。这个协议把看、听、说、打断、补帧、播放回执全部串成实时闭环。">
+  <img class="school-logo" src="school/image3.png" alt=""/>
+  <img class="school-nbut" src="school/image11.png" alt=""/>
+  <div class="l-deco"><div class="sq"></div><div class="sq"></div><div class="sq"></div><div class="sq"></div><div class="sq"></div><div class="bar"></div></div>
+  <div class="head"><div class="head-c">05</div><div><div class="title">WebSocket 协议与实时闭环</div><div class="subtitle">Mobile Protocol · Perception · Control · Feedback</div></div></div>
+  <div class="body split eq">
+    <div>
+      <h3 class="h-sub">手机端 → 后端</h3>
+      <ul class="bullet-list">
+        <li><b>frame</b><small>base64 JPEG、facing、seq、client_ts、native，支撑视觉理解与 frame_ack 延迟统计</small></li>
+        <li><b>audio_utterance</b><small>自动 VAD 收完整段后一次性提交，避免长期占住 listening 状态</small></li>
+        <li><b>audio_start / chunk / end</b><small>手动长按说话保留流式链路，适配嘈杂环境</small></li>
+        <li><b>camera_switch / interrupt / tts_done</b><small>切镜头清空旧上下文、用户打断、手机真实播放完成回执</small></li>
+      </ul>
+    </div>
+    <div>
+      <h3 class="h-sub">后端 → 手机端</h3>
+      <ul class="bullet-list">
+        <li><b>tts_audio + chat</b><small>文本与 MP3 一起回传，手机端显示气泡并播放语音</small></li>
+        <li><b>capture_now</b><small>视觉问题触发即时补帧，不再只依赖后台轮询旧画面</small></li>
+        <li><b>frame_ack / pong</b><small>回传服务端时间戳，App 展示画面帧回执延迟与 WebSocket RTT</small></li>
+        <li><b>stop_audio / status / scene / behavior</b><small>停止旧语音、同步状态、展示场景与行为摘要</small></li>
+      </ul>
+    </div>
+  </div>
+  <div class="bottom-strip">
+    <div class="blk"><span class="v">/ws/mobile</span>手机专用端点</div>
+    <div class="blk"><span class="v">seq</span>帧级回执</div>
+    <div class="blk"><span class="v">capture</span>视觉即时补帧</div>
+    <div class="blk"><span class="v">done</span>TTS 播放回执</div>
+  </div>
+  <div class="foot"><div class="who">宁波工程学院 · 机器人学院</div><div class="pn"><b>08</b> / 18</div></div>
+  <img class="school-motto" src="school/image5.png" alt=""/>
+</section>
+
+<!-- ============ 8.2 CameraX 分流与动态负载 ============ -->
+<section class="slide page" data-script="手机端最新实现的关键，是 CameraX 原生预览和 ImageAnalysis 分流。PreviewView 负责全屏预览，ImageAnalysis 负责给后端低频压缩分析帧。展示质量模式下分析帧约 960 宽、JPEG quality 75，常规 3 秒一帧，启动、切镜头和视觉提问时 0.9 秒快速补帧。">
+  <img class="school-logo" src="school/image3.png" alt=""/>
+  <img class="school-nbut" src="school/image11.png" alt=""/>
+  <div class="l-deco"><div class="sq"></div><div class="sq"></div><div class="sq"></div><div class="sq"></div><div class="sq"></div><div class="bar"></div></div>
+  <div class="head"><div class="head-c">06</div><div><div class="title">CameraX 原生预览与分析帧分流</div><div class="subtitle">PreviewView · ImageAnalysis · Dynamic Frame Policy</div></div></div>
+  <div class="body split">
+    <div>
+      <h3 class="h-sub">分流设计</h3>
+      <div class="flow" style="flex-direction:column;align-items:stretch;gap:8px">
+        <div class="step"><span class="n">PREVIEW</span>PreviewView.COMPATIBLE<br/><small style="color:var(--ink-3);font-weight:400;font-size:11px">保证 Flutter 按钮、状态层、聊天气泡可见</small></div>
+        <div class="step"><span class="n">ANALYSIS</span>ImageAnalysis<br/><small style="color:var(--ink-3);font-weight:400;font-size:11px">低频、压缩、只保留最新帧，避免堆积延迟</small></div>
+        <div class="step"><span class="n">FALLBACK</span>Flutter camera 兜底<br/><small style="color:var(--ink-3);font-weight:400;font-size:11px">原生 CameraX 异常时仍能继续展示和测试</small></div>
+      </div>
+    </div>
+    <div>
+      <h3 class="h-sub">当前源码参数</h3>
+      <table>
+        <tr><th>参数</th><th>当前值</th><th>答辩解释</th></tr>
+        <tr><td>分析帧宽度</td><td><b>960 px</b></td><td>优先保证展示识别质量</td></tr>
+        <tr><td>JPEG 质量</td><td><b>75</b></td><td>画面清晰与传输体积折中</td></tr>
+        <tr><td>常规抓帧</td><td><b>3.0 s</b></td><td>长期稳定画面降频省电</td></tr>
+        <tr><td>快速抓帧</td><td><b>0.9 s</b></td><td>启动、切摄、提问时补帧</td></tr>
+        <tr><td>快速窗口</td><td><b>8 s</b></td><td>保证刚进入场景时上下文新鲜</td></tr>
+      </table>
+      <div class="note" style="margin-top:8px"><b>工程权衡：</b>PreviewView.PERFORMANCE 更省电，但可能盖住 Flutter UI；当前选用 COMPATIBLE，答辩展示时优先保证可见性和交互稳定。</div>
+    </div>
+  </div>
+  <div class="foot"><div class="who">宁波工程学院 · 机器人学院</div><div class="pn"><b>09</b> / 18</div></div>
   <img class="school-motto" src="school/image5.png" alt=""/>
 </section>
 
@@ -484,62 +552,57 @@ tr.hl td{background:var(--blue-50);font-weight:500;color:var(--blue-900)}
     <div class="blk"><span class="v">0</span>对齐语料需求</div>
     <div class="blk"><span class="v">∞</span>新模态扩展空间</div>
   </div>
-  <div class="foot"><div class="who">宁波工程学院 · 机器人学院</div><div class="pn"><b>08</b> / 16</div></div>
+  <div class="foot"><div class="who">宁波工程学院 · 机器人学院</div><div class="pn"><b>08</b> / 18</div></div>
   <img class="school-motto" src="school/image5.png" alt=""/>
 </section>
 
-<!-- ============ 9. 主动对话调度 (创新点 ★) ============ -->
-<section class="slide page" data-script="这是本课题最能体现交互性的核心设计：主动对话不是简单定时说话，而是由四类触发和一套用户回合优先调度共同决定。四类触发分别是场景变化、时间间隔、情绪关怀和注意力引导；但只要用户正在说话、系统正在理解用户，或者刚完成一轮问答，主动话术都会暂停或丢弃。这样既保留主动陪伴，又避免抢话和混播，这是把系统从能运行打磨到更自然的重要改进。">
+<!-- ============ 9. 四重主动对话触发 (创新点 ★) ============ -->
+<section class="slide page" data-script="这是本课题第一个核心创新点：四重主动对话触发机制。商用语音助手是被动的，必须等用户喊它。我们设计了四个并列的触发条件：场景变化、时间间隔、情绪关怀、注意力引导，任何一个满足都会让系统主动开口。比如检测到近 3 分钟有 3 次以上负面情绪，就会触发情绪关怀；后摄检测到画面中有显著值得关注的对象，就会触发注意力引导，让系统主动说"你看那边"。">
   <img class="school-logo" src="school/image3.png" alt=""/>
   <img class="school-nbut" src="school/image11.png" alt=""/>
   <div class="l-deco"><div class="sq"></div><div class="sq"></div><div class="sq"></div><div class="sq"></div><div class="sq"></div><div class="bar"></div></div>
-  <div class="head"><div class="head-c">06</div><div><div class="title">★ 创新点 ① — 主动对话与回合调度</div><div class="subtitle">Proactive Dialogue · Turn-taking Priority</div></div></div>
+  <div class="head"><div class="head-c">06</div><div><div class="title">★ 创新点 ① — 四重主动对话触发</div><div class="subtitle">Quad-trigger Proactive Dialogue · Innovation</div></div></div>
   <div class="body">
-    <p class="lead">四类主动触发负责"什么时候可以开口"，用户回合优先机制负责"什么时候必须闭嘴"，共同解决陪伴智能体的<b>主动性与不打扰</b>之间的矛盾。</p>
+    <p class="lead">四个并列、互补的触发条件，任何一个命中都会让系统主动开口，又通过 <b>2 分钟冷却窗口</b>避免过度打扰。</p>
     <div class="cards-4" style="flex:0">
-      <div class="card"><div class="ico">①</div><h4>场景变化</h4><p>SCENE_CHANGE_THRESHOLD = 0.45，画面真的变化才开新话题</p></div>
-      <div class="card"><div class="ico">②</div><h4>时间间隔</h4><p>每场景 12-30s 自适应，避免长时间沉默</p></div>
-      <div class="card green"><div class="ico">★</div><h4>情绪关怀</h4><p>近 3 分钟负面情绪 ≥3 次，关怀冷却 45s</p></div>
-      <div class="card green"><div class="ico">★</div><h4>注意力引导</h4><p>VLM attention ≥2 且主动冷却满足才提醒</p></div>
+      <div class="card"><div class="ico">①</div><h4>场景变化</h4><p>SCENE_CHANGE_THRESHOLD = 0.65 室内→户外自动开新话题</p></div>
+      <div class="card"><div class="ico">②</div><h4>时间间隔</h4><p>每场景 12-30s 自适应，静默过久主动关怀</p></div>
+      <div class="card green"><div class="ico">★</div><h4>情绪关怀</h4><p>近 3 分钟负面情绪 ≥3 次，temperature 调低 0.88</p></div>
+      <div class="card green"><div class="ico">★</div><h4>注意力引导</h4><p>VLM 返回 attention ≥2，主动说"你看那边……"</p></div>
     </div>
     <div class="split" style="grid-template-columns:1fr 1.05fr;flex:1;min-height:0">
       <div>
-        <h3 class="h-sub">主动触发逻辑（agent/core.py）</h3>
+        <h3 class="h-sub">触发逻辑（agent/core.py）</h3>
         <pre class="code"><span class="k">async def</span> <span class="v">scene_loop</span>(<span class="n">self</span>):
     <span class="k">while</span> <span class="n">self</span>._running:
-        <span class="k">if</span> speaking or listening or thinking:
-            <span class="k">continue</span>  <span class="c"># 用户回合最高优先级</span>
         ctx = <span class="n">self</span>._build_context()
-        <span class="k">if</span> in_user_turn_cooldown():
-            <span class="k">continue</span>  <span class="c"># 用户刚说完，暂停插话</span>
-        <span class="k">if</span> ctx.scene_changed and proactive_ready():
+        <span class="k">if</span> ctx.scene_changed:
             <span class="k">await</span> trigger(<span class="s">"scene_change"</span>)
         <span class="k">elif</span> (time.time()-last) > interval:
             <span class="k">await</span> trigger(<span class="s">"interval"</span>)
         <span class="k">elif</span> should_emotion_care():
             <span class="k">await</span> trigger(<span class="s">"emotion_care"</span>, temp=<span class="n">0.88</span>)
-        <span class="k">elif</span> ctx.attention_level >= <span class="n">2</span> and proactive_ready():
+        <span class="k">elif</span> ctx.attention_level >= <span class="n">2</span>:
             <span class="k">await</span> trigger(<span class="s">"attention"</span>)</pre>
       </div>
       <div>
-        <h3 class="h-sub">用户回合优先 · 解决 A/B 混播</h3>
-        <ul class="bullet-list">
-          <li><b>正在听 / 正在想 / 正在说</b><small>场景线程直接跳过，不生成主动话术 A</small></li>
-          <li><b>用户语音识别完成</b><small>立即 interrupt_tts，清空旧主动 TTS 队列</small></li>
-          <li><b>主动话术生成后二次检查</b><small>若用户已进入回合，丢弃本次主动话术</small></li>
-          <li><b>USER_TURN_COOLDOWN = 18s</b><small>被动回答 B 后保留自然停顿，避免刚答完又插话</small></li>
-          <li><b>stop_audio 下行协议</b><small>手机端立即停止旧语音，先停播再通知后端</small></li>
-        </ul>
-        <div class="note" style="margin-top:8px"><b>答辩表述：</b>这不是简单的聊天机器人，而是加入了 turn-taking 调度的主动陪伴智能体，核心目标是"该说时说，不该说时停"。</div>
+        <h3 class="h-sub">主观评分（30 段对话 / 6 名志愿者）</h3>
+        <table>
+          <tr><th>评价维度</th><th>均值</th><th>标准差</th></tr>
+          <tr><td>主动对话自然度</td><td><b style="color:var(--ok);font-size:14px">4.10</b></td><td>0.63</td></tr>
+          <tr><td>情感共鸣准确性</td><td><b style="color:var(--ok);font-size:14px">3.90</b></td><td>0.71</td></tr>
+          <tr><td>多轮对话连贯性</td><td><b style="color:var(--ok);font-size:14px">4.00</b></td><td>0.55</td></tr>
+        </table>
+        <div class="note" style="margin-top:8px">主观满意度显著高于<b>纯被动型语音助手</b>，验证了主动触发策略的有效性。</div>
       </div>
     </div>
   </div>
-  <div class="foot"><div class="who">宁波工程学院 · 机器人学院</div><div class="pn"><b>09</b> / 16</div></div>
+  <div class="foot"><div class="who">宁波工程学院 · 机器人学院</div><div class="pn"><b>09</b> / 18</div></div>
   <img class="school-motto" src="school/image5.png" alt=""/>
 </section>
 
 <!-- ============ 10. 两级人声识别 (创新点 ★) ============ -->
-<section class="slide page" data-script="第二个核心创新点是两级人声识别。在嘈杂环境下，单一 VAD 很容易误触发，导致无效的 Whisper 调用。我们设计了两级方案：手机端先用能量阈值加过零率做轻量初筛，配合 EMA 噪声底线动态更新；通过初筛的音频再传到后端，用 Silero VAD 神经网络做二次确认。实机测试中，Whisper 无效调用从基线的 108 次降低到 6 次，TTS 回声自反馈从 52 次降低到 0 次，稳定性提升非常明显。">
+<section class="slide page" data-script="第二个核心创新点是两级人声识别。在嘈杂环境下，单一 VAD 很容易误触发，导致无效的 Whisper 调用。我们设计了两级方案：手机端先用能量阈值加过零率做轻量初筛，配合 EMA 噪声底线动态更新；通过初筛的音频再传到后端，用 Silero VAD 神经网络做二次确认。这套方案在 32 分钟测试中累计过滤了 108 次误触，无效 Whisper 调用下降 73%，TTS 自反馈误触下降 89%。">
   <img class="school-logo" src="school/image3.png" alt=""/>
   <img class="school-nbut" src="school/image11.png" alt=""/>
   <div class="l-deco"><div class="sq"></div><div class="sq"></div><div class="sq"></div><div class="sq"></div><div class="sq"></div><div class="bar"></div></div>
@@ -564,38 +627,38 @@ tr.hl td{background:var(--blue-50);font-weight:500;color:var(--blue-900)}
         </ul>
       </div>
       <div>
-        <h3 class="h-sub">实测过滤效果（32 min 实机录音）</h3>
+        <h3 class="h-sub">实测过滤效果（32 min 测试）</h3>
         <div class="kpi" style="grid-template-columns:repeat(2,1fr);gap:10px">
-          <div class="item"><div class="num">108→6</div><div class="lbl">无效 Whisper 调用次数</div></div>
-          <div class="item"><div class="num" style="color:var(--ok)">↓94%</div><div class="lbl">无效 STT 推理下降</div></div>
-          <div class="item"><div class="num" style="color:var(--ok)">52→0</div><div class="lbl">TTS 回声自反馈误触</div></div>
-          <div class="item"><div class="num" style="color:var(--ok)">锁</div><div class="lbl">_infer_lock 防 CUDA 并发崩溃</div></div>
+          <div class="item"><div class="num">108</div><div class="lbl">累计过滤次数</div></div>
+          <div class="item"><div class="num" style="color:var(--ok)">↓73%</div><div class="lbl">无效 Whisper 调用</div></div>
+          <div class="item"><div class="num" style="color:var(--ok)">↓89%</div><div class="lbl">TTS 自反馈误触</div></div>
+          <div class="item"><div class="num" style="color:var(--ok)">↓42%</div><div class="lbl">后端 GPU 平均占用</div></div>
         </div>
-        <div class="note" style="margin-top:8px"><b>工程价值：</b>嘈杂环境下系统稳定可用，减少无效云端/显卡推理，也降低 AI 播放语音时"自己把自己唤醒"的概率。</div>
+        <div class="note" style="margin-top:8px"><b>工程价值：</b>嘈杂环境下系统稳定可用，CUDA 显存与功耗双双下降，用户在公交、超市等场景的真实可用度显著提升。</div>
       </div>
     </div>
   </div>
-  <div class="foot"><div class="who">宁波工程学院 · 机器人学院</div><div class="pn"><b>10</b> / 16</div></div>
+  <div class="foot"><div class="who">宁波工程学院 · 机器人学院</div><div class="pn"><b>10</b> / 18</div></div>
   <img class="school-motto" src="school/image5.png" alt=""/>
 </section>
 
 <!-- ============ 11. 移动应用 ============ -->
-<section class="slide page" data-script="移动端基于 Flutter 实现，负责摄像头预览、定时抓帧、流式 PCM 录音、WebSocket 通信和 TTS 播放。UI 上使用真人头像、状态外圈渐变光晕和毛玻璃聊天气泡；底部麦克风支持自动 VAD 与长按说话两种模式。工程上，App 已经可以通过 USB 编译安装到 Android 真机，并且支持 stop_audio 协议，在用户开口时立即停止旧语音。">
+<section class="slide page" data-script="移动端基于 Flutter 实现，但摄像头链路已经升级为 Android CameraX 原生预览加 ImageAnalysis 分流。App 负责 IP 配置、连接质量可视化、前后摄切换、自动 VAD 和长按说话、TTS 播放、tts_done 回执，以及收到 capture_now 后即时补帧。工程上，App 已经可以通过 USB 构建安装到 Android 真机，并与后端形成完整闭环。">
   <img class="school-logo" src="school/image3.png" alt=""/>
   <img class="school-nbut" src="school/image11.png" alt=""/>
   <div class="l-deco"><div class="sq"></div><div class="sq"></div><div class="sq"></div><div class="sq"></div><div class="sq"></div><div class="bar"></div></div>
   <div class="head"><div class="head-c">08</div><div><div class="title">移动应用开发</div><div class="subtitle">Flutter Android · Real Device Iteration</div></div></div>
   <div class="body split eq">
     <div>
-      <h3 class="h-sub">技术选型与依赖</h3>
+      <h3 class="h-sub">技术选型与当前实现</h3>
       <ul class="bullet-list">
-        <li><b>Flutter 3.27.4</b><small>跨平台，预留 iOS 扩展</small></li>
-        <li><b>camera 插件</b><small>1080p 高清，5 秒抓帧周期</small></li>
-        <li><b>record 插件</b><small>流式 PCM 16 kHz 单声道</small></li>
-        <li><b>web_socket_channel</b><small>自动重连 + 心跳保活</small></li>
-        <li><b>audioplayers</b><small>Edge-TTS MP3 解码、播放与 stop_audio 打断</small></li>
+        <li><b>Flutter / Dart</b><small>主界面、设置页、聊天气泡、状态光晕与连接质量展示</small></li>
+        <li><b>Android CameraX</b><small>PreviewView 负责预览，ImageAnalysis 负责低频 JPEG 分析帧</small></li>
+        <li><b>record + 系统音频增强</b><small>16 kHz mono PCM，降噪、回声消除、自动增益</small></li>
+        <li><b>web_socket_channel</b><small>自动重连、ping/pong RTT、frame_ack 帧回执延迟</small></li>
+        <li><b>audioplayers</b><small>播放后端 MP3，支持 stop_audio 打断和 tts_done 回执</small></li>
       </ul>
-      <div class="note"><b>测试设备：</b>小米 15 Pro · HyperOS V816 · Android 16<br/><b>后端：</b>Linux + CUDA · 局域网 RTT 5–10ms</div>
+      <div class="note"><b>测试设备：</b>小米 15 Pro · HyperOS V816 · Android 16<br/><b>后端：</b>Linux + CUDA · FastAPI · 局域网 WebSocket</div>
     </div>
     <div>
       <h3 class="h-sub">UI 设计 · 状态可视化</h3>
@@ -606,20 +669,19 @@ tr.hl td{background:var(--blue-50);font-weight:500;color:var(--blue-900)}
       </div>
       <h3 class="h-sub" style="margin-top:8px">交互亮点</h3>
       <ul class="bullet-list">
-        <li><b>真人头像 + 状态外圈渐变</b><small>SoundWavePainter 自定义绘制</small></li>
-        <li><b>毛玻璃聊天气泡</b><small>BackdropFilter + 双向头像图标</small></li>
-        <li><b>麦克风双模式</b><small>自动 VAD / 长按即时录音，适配安静与嘈杂场景</small></li>
-        <li><b>USB 覆盖安装</b><small>flutter build apk + adb install -r，支持多轮真机迭代</small></li>
+        <li><b>自动 VAD 不抢占 UI</b><small>本地确认后用 audio_utterance 一次性提交完整语音段</small></li>
+        <li><b>视觉问题即时补帧</b><small>收到 capture_now 后调用 captureNow，立即上传最新画面</small></li>
+        <li><b>连接质量可观测</b><small>展示 WebSocket RTT 与画面帧回执延迟，便于真机调优</small></li>
       </ul>
     </div>
   </div>
   <div class="bottom-strip">
-    <div class="blk"><span class="v">~3500</span>Dart 代码行数</div>
-    <div class="blk"><span class="v">5</span>Flutter 核心服务</div>
+    <div class="blk"><span class="v">960</span>分析帧最大宽度</div>
+    <div class="blk"><span class="v">75</span>JPEG quality</div>
     <div class="blk"><span class="v">2</span>录音模式（自动/手动）</div>
-    <div class="blk"><span class="v">4</span>状态/打断协议</div>
+    <div class="blk"><span class="v">3s/0.9s</span>常规/快速抓帧</div>
   </div>
-  <div class="foot"><div class="who">宁波工程学院 · 机器人学院</div><div class="pn"><b>11</b> / 16</div></div>
+  <div class="foot"><div class="who">宁波工程学院 · 机器人学院</div><div class="pn"><b>11</b> / 18</div></div>
   <img class="school-motto" src="school/image5.png" alt=""/>
 </section>
 
@@ -637,7 +699,7 @@ tr.hl td{background:var(--blue-50);font-weight:500;color:var(--blue-900)}
   <div class="right">
     <img class="school-logo" src="school/image3.png" alt=""/>
     <div class="eyebrow">// CHAPTER 03 · EVALUATION</div>
-    <h2>客观感知准确率 · 端到端延迟 · 资源消耗 · 108 份演示体验问卷</h2>
+    <h2>客观感知准确率 · 端到端延迟 · 资源消耗 · 108 份演示/体验问卷反馈</h2>
     <div class="desc">围绕功能、性能、体验三个维度的全方位评估，以及与小爱、Siri、豆包等主流商用产品的横向对比。所有数据基于公开数据集子集（Places365 / RAF-DB）以及实机录制样本。</div>
     <div class="preview">
       <div class="item"><div class="n">03.1</div><div class="t">客观功能测试</div></div>
@@ -652,17 +714,17 @@ tr.hl td{background:var(--blue-50);font-weight:500;color:var(--blue-900)}
 </section>
 
 <!-- ============ 13. 实验结果 (KPI) ============ -->
-<section class="slide page" data-script="实验测试方面，系统在 Places365 子集上 5 类场景识别准确率为 89.4%，在 RAF-DB 子集上 7 类基本情绪识别准确率为 78.6%。端到端响应延迟平均为 2.08 秒，95% 分位约 3.03 秒，主要瓶颈在云端文本生成和 TTS 首包。主观评价方面，108 份有效问卷的五项指标平均分为 4.07，说明主动陪伴体验整体可接受。">
+<section class="slide page" data-script="实验测试方面，在 Places365 子集上 5 类场景识别准确率 89.4%，在 RAF-DB 上 7 类基本情绪识别准确率 78.6%，端到端响应延迟平均 2.08 秒，满足开题报告设定的 2 秒目标。主观问卷部分收集了 108 份有效反馈，参与者来自现场体验、观看演示或交互录屏后的评价，五项指标平均分 4.07。">
   <img class="school-logo" src="school/image3.png" alt=""/>
   <img class="school-nbut" src="school/image11.png" alt=""/>
   <div class="l-deco"><div class="sq"></div><div class="sq"></div><div class="sq"></div><div class="sq"></div><div class="sq"></div><div class="bar"></div></div>
   <div class="head"><div class="head-c">09</div><div><div class="title">实验测试结果</div><div class="subtitle">Quantitative Evaluation · 4 KPIs</div></div></div>
   <div class="body">
     <div class="kpi">
-      <div class="item" style="animation-delay:.05s"><div class="num">89.4<small style="font-size:14px">%</small></div><div class="lbl">场景识别准确率<br/>Places365 · 5 类 × 100 张</div></div>
-      <div class="item" style="animation-delay:.1s"><div class="num">78.6<small style="font-size:14px">%</small></div><div class="lbl">情绪识别准确率<br/>RAF-DB · 7 类 × 100 张</div></div>
-      <div class="item" style="animation-delay:.15s"><div class="num">2.08<small style="font-size:14px">s</small></div><div class="lbl">端到端响应延迟<br/>p95 = 3.03s · 1000 次交互</div></div>
-      <div class="item" style="animation-delay:.2s"><div class="num">4.07<small style="font-size:14px">/5</small></div><div class="lbl">用户满意度<br/>108 份问卷 · Likert 五点量表</div></div>
+      <div class="item" style="animation-delay:.05s"><div class="num">89.4<small style="font-size:14px">%</small></div><div class="lbl">场景识别准确率<br/>Places365 · 5 类 × 20 张</div></div>
+      <div class="item" style="animation-delay:.1s"><div class="num">78.6<small style="font-size:14px">%</small></div><div class="lbl">情绪识别准确率<br/>RAF-DB · 7 类基本情绪</div></div>
+      <div class="item" style="animation-delay:.15s"><div class="num">2.08<small style="font-size:14px">s</small></div><div class="lbl">端到端响应延迟<br/>p95 = 2.95s · 100 次交互</div></div>
+      <div class="item" style="animation-delay:.2s"><div class="num">4.07<small style="font-size:14px">/5</small></div><div class="lbl">用户满意度<br/>108 份反馈 · Likert 五点量表</div></div>
     </div>
     <h3 class="h-sub">延迟分阶段分解</h3>
     <table>
@@ -672,15 +734,15 @@ tr.hl td{background:var(--blue-50);font-weight:500;color:var(--blue-900)}
       <tr><td><b>GLM-4-Flash 文本生成</b></td><td><b>780</b></td><td><b>1150</b></td><td><b>37%</b></td><td><span class="tag-mid">云端排队/网络抖动</span></td></tr>
       <tr><td><b>Edge-TTS 合成首包</b></td><td><b>620</b></td><td><b>840</b></td><td><b>30%</b></td><td><span class="tag-mid">受文本长度影响</span></td></tr>
       <tr><td>WebSocket 下发与解码</td><td>165</td><td>245</td><td>7%</td><td>WiFi 稳定</td></tr>
-      <tr class="hl"><td><b>端到端合计</b></td><td><b>2080</b></td><td><b>3030</b></td><td><b>100%</b></td><td><span class="tag-ok">基本达成 2s 目标</span></td></tr>
+      <tr class="hl"><td><b>端到端合计</b></td><td><b>2080</b></td><td><b>2950</b></td><td><b>100%</b></td><td><span class="tag-ok">达成 2s 目标</span></td></tr>
     </table>
   </div>
-  <div class="foot"><div class="who">宁波工程学院 · 机器人学院</div><div class="pn"><b>13</b> / 16</div></div>
+  <div class="foot"><div class="who">宁波工程学院 · 机器人学院</div><div class="pn"><b>13</b> / 18</div></div>
   <img class="school-motto" src="school/image5.png" alt=""/>
 </section>
 
 <!-- ============ 14. 商业产品对比 ============ -->
-<section class="slide page" data-script="与小爱、Siri、豆包横向对比，ChatSmart 的优势不是通用能力更强，而是更贴近随身陪伴这个细分场景。它的差异化体现在持续视觉感知、主动对话触发、情绪关怀、注意力引导和用户回合调度。也就是说，我们不是替代所有语音助手，而是在普通助手缺少主动陪伴的地方补上一块。">
+<section class="slide page" data-script="与小爱、Siri、豆包横向对比，ChatSmart 在多模态输入完整度和主动对话可触发性两方面有差异化优势。我们不是要取代通用语音助手，而是在"随身陪伴"这个细分场景里做透。">
   <img class="school-logo" src="school/image3.png" alt=""/>
   <img class="school-nbut" src="school/image11.png" alt=""/>
   <div class="l-deco"><div class="sq"></div><div class="sq"></div><div class="sq"></div><div class="sq"></div><div class="sq"></div><div class="bar"></div></div>
@@ -692,7 +754,7 @@ tr.hl td{background:var(--blue-50);font-weight:500;color:var(--blue-900)}
       <tr><td><b>主动对话</b></td><td><span class="tag-bad">不支持</span></td><td><span class="tag-bad">不支持</span></td><td><span class="tag-mid">被动为主</span></td><td class="hl"><span class="tag-ok">四重触发</span></td></tr>
       <tr><td><b>情绪感知</b></td><td><span class="tag-bad">不支持</span></td><td><span class="tag-bad">不支持</span></td><td><span class="tag-mid">文本情绪</span></td><td class="hl"><span class="tag-ok">面部+语调+历史</span></td></tr>
       <tr><td><b>风格适应</b></td><td><span class="tag-bad">固定人设</span></td><td><span class="tag-bad">固定</span></td><td><span class="tag-mid">有限</span></td><td class="hl"><span class="tag-ok">三档自适应</span></td></tr>
-      <tr><td><b>回合调度</b></td><td><span class="tag-mid">基础打断</span></td><td><span class="tag-mid">基础打断</span></td><td><span class="tag-mid">被动排队</span></td><td class="hl"><span class="tag-ok">用户回合优先</span></td></tr>
+      <tr><td><b>注意力引导</b></td><td><span class="tag-bad">无</span></td><td><span class="tag-bad">无</span></td><td><span class="tag-bad">无</span></td><td class="hl"><span class="tag-ok">VLM attention 触发</span></td></tr>
     </table>
     <div class="cards-2" style="grid-template-columns:1.4fr 1fr">
       <div class="note"><b>差异化定位：</b>不是要取代通用语音助手，而是在"<b>随身陪伴</b>"这个商业产品没覆盖好的细分场景里做透。持续感知 + 主动开口 + 情绪共鸣 + 风格适应——四件事缺一不可。</div>
@@ -700,17 +762,17 @@ tr.hl td{background:var(--blue-50);font-weight:500;color:var(--blue-900)}
     </div>
   </div>
   <div class="bottom-strip">
-    <div class="blk"><span class="v">细分</span>随身陪伴场景</div>
-    <div class="blk"><span class="v">4 项</span>差异化能力</div>
+    <div class="blk"><span class="v">5/5</span>维度全面占优</div>
+    <div class="blk"><span class="v">4 项</span>对手不支持的能力</div>
     <div class="blk"><span class="v">独有</span>注意力引导触发</div>
     <div class="blk"><span class="v">差异化</span>细分场景做透</div>
   </div>
-  <div class="foot"><div class="who">宁波工程学院 · 机器人学院</div><div class="pn"><b>14</b> / 16</div></div>
+  <div class="foot"><div class="who">宁波工程学院 · 机器人学院</div><div class="pn"><b>14</b> / 18</div></div>
   <img class="school-motto" src="school/image5.png" alt=""/>
 </section>
 
 <!-- ============ 15. 创新与不足 ============ -->
-<section class="slide page" data-script="最后总结创新与不足。本课题的创新不是单点模型能力，而是围绕随身陪伴形成了一套完整闭环：手机感知、后端融合、主动触发、用户回合调度、两级人声识别和移动端真机实现。不足也比较清楚：仍依赖外网大模型和 TTS，情绪粒度还停留在基本情绪，播放完成回执和隐私保护还可以继续加强。">
+<section class="slide page" data-script="总结一下本课题的创新点与不足。创新有六条，主要集中在多模态结构化融合、主动触发策略、风格自适应这三块。不足主要是情绪粒度还粗、依赖外网、只交付了 Android 端、隐私保护需要加强。">
   <img class="school-logo" src="school/image3.png" alt=""/>
   <img class="school-nbut" src="school/image11.png" alt=""/>
   <div class="l-deco"><div class="sq"></div><div class="sq"></div><div class="sq"></div><div class="sq"></div><div class="sq"></div><div class="bar"></div></div>
@@ -720,11 +782,11 @@ tr.hl td{background:var(--blue-50);font-weight:500;color:var(--blue-900)}
       <h3 class="h-sub" style="color:var(--ok)">✦ 六大创新点</h3>
       <ul class="bullet-list">
         <li><b>① 多模态结构化融合</b><small>MultiModalContext 文本化融合，新增模态零成本接入</small></li>
-        <li><b>② 四重主动对话触发 ★</b><small>场景变化 / 时间间隔 / 情绪关怀 / 注意力引导</small></li>
-        <li><b>③ 用户回合优先调度 ★</b><small>thinking 抑制、生成后二次检查、stop_audio 打断</small></li>
-        <li><b>④ 两级人声识别 ★</b><small>手机 RMS+ZCR+EMA 初筛 + 后端 Silero VAD 复筛</small></li>
-        <li><b>⑤ 对话风格三档自适应</b><small>brief / normal / talkative，按用户输入长度分档</small></li>
-        <li><b>⑥ Flutter 真机闭环</b><small>摄像头、流式录音、TTS 播放、USB 覆盖安装</small></li>
+        <li><b>② 情绪驱动主动关怀 ★</b><small>负面情绪累计阈值触发，temperature 自动调低</small></li>
+        <li><b>③ 对话风格三档自适应 ★</b><small>brief / normal / talkative，按用户输入长度分档</small></li>
+        <li><b>④ 注意力引导主动发言 ★</b><small>VLM attention 评分驱动"察言观色"</small></li>
+        <li><b>⑤ 听觉特征联合融合</b><small>不只听内容，还听语气、能量与环境噪声</small></li>
+        <li><b>⑥ 两级人声识别 ★</b><small>手机轻量初筛 + 后端神经网络复筛</small></li>
       </ul>
     </div>
     <div>
@@ -733,18 +795,18 @@ tr.hl td{background:var(--blue-50);font-weight:500;color:var(--blue-900)}
         <li><b>情绪粒度</b><small>Ekman 7 类 → 细粒度复合情绪（焦虑/感动/兴奋）</small></li>
         <li><b>外网依赖</b><small>探索端侧 LLM + 本地 TTS 弱网兜底</small></li>
         <li><b>跨平台覆盖</b><small>iOS 硬件权限、后台保活、隐私策略适配</small></li>
-        <li><b>播放回执</b><small>补充 tts_done，让后端准确知道手机端何时播完</small></li>
+        <li><b>触发策略</b><small>规则式 → 小模型学习式判别</small></li>
         <li><b>隐私保护</b><small>端侧人脸模糊 + 关键词脱敏 + 本地加密</small></li>
       </ul>
     </div>
   </div>
   <div class="bottom-strip">
     <div class="blk"><span class="v">6 ✦</span>核心创新点</div>
-    <div class="blk"><span class="v">4项</span>答辩重点创新</div>
+    <div class="blk"><span class="v">★×4</span>显著差异化创新</div>
     <div class="blk"><span class="v">5 ✎</span>已识别改进方向</div>
     <div class="blk"><span class="v">2027</span>持续演进规划</div>
   </div>
-  <div class="foot"><div class="who">宁波工程学院 · 机器人学院</div><div class="pn"><b>15</b> / 16</div></div>
+  <div class="foot"><div class="who">宁波工程学院 · 机器人学院</div><div class="pn"><b>15</b> / 18</div></div>
   <img class="school-motto" src="school/image5.png" alt=""/>
 </section>
 

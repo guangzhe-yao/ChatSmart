@@ -20,6 +20,7 @@ server.py - FastAPI + WebSocket
     {type:"tts_audio",  data:"<base64_mp3>", text:"..."}
     {type:"chat",       role:"assistant"|"user"|"system", text:"..."}
     {type:"status",     state:"idle"|"thinking"|"speaking"|"listening"}
+    {type:"capture_now"}                         # 请求手机立即发一帧最新画面
     {type:"frame_ack",  seq:1, client_ts:..., server_ts:...}
     {type:"scene",      desc:"...", scene_type:"..."}
     {type:"pong"}
@@ -57,6 +58,10 @@ _ws_clients: set = set()
 def set_agent(agent: AgentCore):
     global _agent
     _agent = agent
+    if agent:
+        agent.set_mobile_capture_callback(
+            lambda: send_to_mobile({"type": "capture_now"})
+        )
 
 
 @app.on_event("startup")

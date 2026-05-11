@@ -61,14 +61,15 @@ class DialogueModule:
             style_hint=style_hint, emotion_hint=emotion_hint)
 
     def _build_response_prompt(self, facing: str,
-                               emotion: str = "neutral") -> str:
+                               emotion: str = "neutral",
+                               style_hint: str = "") -> str:
         emotion_hint = self._make_emotion_hint(emotion)
         if facing == "front":
             return config.FRONT_SYSTEM_PROMPT.format(
-                style_hint="", emotion_hint=emotion_hint)
+                style_hint=style_hint, emotion_hint=emotion_hint)
         return config.SYSTEM_PROMPT.format(
             scene_context=config.SCENE_CONTEXT,
-            style_hint="", emotion_hint=emotion_hint)
+            style_hint=style_hint, emotion_hint=emotion_hint)
 
     # -------------------- LLM 调用助手 --------------------
 
@@ -145,7 +146,8 @@ class DialogueModule:
     def generate_response_fused(self, ctx: MultiModalContext) -> str:
         """多模态融合版被动回应（含对话风格自适应）。"""
         history = self.memory.get_dialogue_history()
-        system_prompt = self._build_response_prompt(ctx.facing, ctx.emotion)
+        style_hint = f"\n当前互动风格：{ctx.style}" if ctx.style else ""
+        system_prompt = self._build_response_prompt(ctx.facing, ctx.emotion, style_hint)
 
         # 对话风格自适应
         talkativeness = self.memory.get_user_style()["talkativeness"]

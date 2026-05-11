@@ -41,20 +41,30 @@ class MimoCompletions:
             raise RuntimeError("MIMO_API_KEY 未设置，无法调用 MiMo API")
 
         payload = dict(kwargs)
+        request_timeout = payload.pop("_request_timeout", None)
+        request_max_retry = payload.pop("_request_max_retry", None)
+        requested_tokens = payload.pop("max_completion_tokens", None)
+        if requested_tokens is None:
+            requested_tokens = payload.pop("max_tokens", None)
+        is_vision = payload.get("model") == config.VISION_MODEL
+        min_tokens = (
+            config.MIMO_VISION_MIN_MAX_TOKENS if is_vision
+            else config.MIMO_MIN_MAX_TOKENS
+        )
         # MiMo 会返回 reasoning_content，小 max_tokens 容易把预算耗在推理上导致 content 截断。
-        payload["max_tokens"] = max(
-            int(payload.get("max_tokens") or 0),
-            config.MIMO_MIN_MAX_TOKENS,
+        payload["max_completion_tokens"] = max(
+            int(requested_tokens or 0),
+            min_tokens,
         )
         if config.MIMO_DISABLE_THINKING:
             payload.setdefault("enable_thinking", False)
             payload.setdefault("reasoning", {"enabled": False, "exclude": True})
 
-        resp = self._post_with_retry(payload)
+        resp = self._post_with_retry(payload, request_timeout, request_max_retry)
         if resp.status_code == 400 and self._looks_like_extra_param_error(resp.text):
             payload.pop("enable_thinking", None)
             payload.pop("reasoning", None)
-            resp = self._post_with_retry(payload)
+            resp = self._post_with_retry(payload, request_timeout, request_max_retry)
         if resp.status_code >= 400:
             raise RuntimeError(f"MiMo API 调用失败 {resp.status_code}: {resp.text[:500]}")
 
@@ -63,11 +73,15 @@ class MimoCompletions:
         content = (message.get("content") or "").strip()
         if not content:
             retry_payload = dict(payload)
-            retry_payload["max_tokens"] = max(
-                int(retry_payload.get("max_tokens") or 0),
-                config.MIMO_EMPTY_RETRY_TOKENS,
+            empty_retry_tokens = (
+                config.MIMO_VISION_EMPTY_RETRY_TOKENS if is_vision
+                else config.MIMO_EMPTY_RETRY_TOKENS
             )
-            resp = self._post_with_retry(retry_payload)
+            retry_payload["max_completion_tokens"] = max(
+                int(retry_payload.get("max_completion_tokens") or 0),
+                empty_retry_tokens,
+            )
+            resp = self._post_with_retry(retry_payload, request_timeout, request_max_retry)
             if resp.status_code >= 400:
                 raise RuntimeError(f"MiMo API 空正文重试失败 {resp.status_code}: {resp.text[:500]}")
             data = resp.json()
@@ -86,20 +100,28 @@ class MimoCompletions:
             or "extra" in lowered and "forbid" in lowered
         )
 
-    def _post_with_retry(self, payload: dict):
+    def _post_with_retry(self, payload: dict, request_timeout=None, request_max_retry=None):
         url = f"{self.base_url}/chat/completions"
         headers = {
             "Authorization": f"Bearer {self.api_key}",
+            "api-key": self.api_key,
             "Content-Type": "application/json",
         }
         last_error = None
-        for attempt in range(config.MIMO_MAX_RETRY):
+        is_vision = payload.get("model") == config.VISION_MODEL
+        timeout = request_timeout or (
+            config.MIMO_VISION_TIMEOUT if is_vision else config.MIMO_TIMEOUT
+        )
+        max_retry = request_max_retry or (
+            config.MIMO_VISION_MAX_RETRY if is_vision else config.MIMO_MAX_RETRY
+        )
+        for attempt in range(max_retry):
             try:
                 resp = requests.post(
                     url,
                     headers=headers,
                     json=payload,
-                    timeout=config.MIMO_TIMEOUT,
+                    timeout=timeout,
                 )
                 if resp.status_code not in (408, 409, 429) and resp.status_code < 500:
                     return resp
@@ -109,9 +131,9 @@ class MimoCompletions:
             except requests.RequestException as e:
                 last_error = e
 
-            if attempt < config.MIMO_MAX_RETRY - 1:
+            if attempt < max_retry - 1:
                 wait = min(1.5 * (attempt + 1), 4.0)
-                print(f"[LLM] MiMo 调用失败，{wait:.1f}s 后重试({attempt+1}/{config.MIMO_MAX_RETRY}): {last_error}")
+                print(f"[LLM] MiMo 调用失败，{wait:.1f}s 后重试({attempt+1}/{max_retry}): {last_error}")
                 time.sleep(wait)
 
         raise RuntimeError(f"MiMo API 重试失败: {last_error}")
